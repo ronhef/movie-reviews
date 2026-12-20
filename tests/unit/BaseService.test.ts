@@ -1,0 +1,90 @@
+import { Types } from 'mongoose';
+import { BaseService } from '../../src/core/crud/BaseService';
+import type { BaseRepository } from '../../src/core/crud/BaseRepository';
+
+type Doc = { _id: string; createdBy: string; get: (f: string) => unknown };
+
+function fakeDoc(ownerId: string): Doc {
+  const doc = { _id: new Types.ObjectId().toString(), createdBy: ownerId } as Doc;
+  doc.get = (f: string) => (doc as unknown as Record<string, unknown>)[f];
+  return doc;
+}
+
+function setup(existing: Doc | null = null) {
+  const repo = {
+    findMany: vi.fn().mockResolvedValue({ items: [], total: 0, page: 1, limit: 20, totalPages: 0 }),
+    findOne: vi.fn().mockResolvedValue(existing),
+    create: vi.fn(async (data) => data),
+    updateById: vi.fn(async (_id, data) => ({ ...existing, ...data })),
+    deleteById: vi.fn().mockResolvedValue(existing),
+  };
+  const service = new BaseService(repo as unknown as BaseRepository<unknown>, {
+    resourceName: 'Thing',
+    ownerField: 'createdBy',
+  });
+  return { repo, service };
+}
+
+const owner = { id: 'owner-id', role: 'user' as const };
+const stranger = { id: 'other-id', role: 'user' as const };
+const admin = { id: 'admin-id', role: 'admin' as const };
+
+describe('BaseService', () => {
+  it('create() sets the owner field from the current user', async () => {
+    const { service, repo } = setup();
+    await service.create({ name: 'x', createdBy: 'spoofed' }, { user: owner });
+    expect(repo.create).toHaveBeenCalledWith({ name: 'x', createdBy: 'owner-id' });
+  });
+
+  it('create() and list() apply the parent scope', async () => {
+    const { service, repo } = setup();
+    await service.create({ name: 'x' }, { scope: { movie: 'm1' } });
+    expect(repo.create).toHaveBeenCalledWith({ name: 'x', movie: 'm1' });
+
+    await service.list(
+      { filter: { a: 1 }, sort: {}, page: 1, limit: 20 },
+      { scope: { movie: 'm1' } },
+    );
+    expect(repo.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ filter: { a: 1, movie: 'm1' } }),
+    );
+  });
+
+  it('getById() throws 404 with the resource name', async () => {
+    const { service } = setup(null);
+    await expect(service.getById('id')).rejects.toMatchObject({
+      statusCode: 404,
+      message: 'Thing not found',
+    });
+  });
+
+  describe('ownership', () => {
+    const doc = fakeDoc('owner-id');
+
+    it('lets the owner update', async () => {
+      const { service, repo } = setup(doc);
+      await service.update(doc._id, { name: 'y' }, { user: owner, enforceOwnership: true });
+      expect(repo.updateById).toHaveBeenCalled();
+    });
+
+    it('lets an admin delete', async () => {
+      const { service, repo } = setup(doc);
+      await service.remove(doc._id, { user: admin, enforceOwnership: true });
+      expect(repo.deleteById).toHaveBeenCalledWith(doc._id);
+    });
+
+    it('blocks other users with 403', async () => {
+      const { service, repo } = setup(doc);
+      await expect(
+        service.remove(doc._id, { user: stranger, enforceOwnership: true }),
+      ).rejects.toMatchObject({ statusCode: 403 });
+      expect(repo.deleteById).not.toHaveBeenCalled();
+    });
+
+    it('is skipped when the route does not enforce it', async () => {
+      const { service, repo } = setup(doc);
+      await service.remove(doc._id, { user: stranger });
+      expect(repo.deleteById).toHaveBeenCalled();
+    });
+  });
+});

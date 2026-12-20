@@ -1,0 +1,49 @@
+import type { RequestHandler } from 'express';
+import { AppError } from '../errors/AppError';
+import { verifyToken } from '../auth/jwt';
+import type { Role } from '../auth/types';
+
+/** Requires a valid "Authorization: Bearer <token>" header and sets req.user. */
+export const authenticate: RequestHandler = (req, _res, next) => {
+  const header = req.headers.authorization;
+  if (!header?.startsWith('Bearer ')) throw AppError.unauthorized('Missing bearer token');
+  try {
+    req.user = verifyToken(header.slice('Bearer '.length));
+  } catch {
+    throw AppError.unauthorized('Invalid or expired token');
+  }
+  next();
+};
+
+/** Must run after authenticate. Allows only the given roles. */
+export const authorize =
+  (...roles: Role[]): RequestHandler =>
+  (req, _res, next) => {
+    if (!req.user) throw AppError.unauthorized();
+    if (!roles.includes(req.user.role)) throw AppError.forbidden();
+    next();
+  };
+
+/**
+ * Who may call an endpoint:
+ * - 'public'        anyone
+ * - 'authenticated' any logged-in user
+ * - 'owner'         the user who created the resource, or an admin (checked in the service)
+ * - Role[]          logged-in users with one of these roles
+ */
+export type AccessPolicy = 'public' | 'authenticated' | 'owner' | readonly Role[];
+
+export function access(policy: AccessPolicy): RequestHandler[] {
+  if (policy === 'public') return [];
+  if (policy === 'authenticated') return [authenticate];
+  if (policy === 'owner') {
+    return [
+      authenticate,
+      (_req, res, next) => {
+        res.locals.enforceOwnership = true;
+        next();
+      },
+    ];
+  }
+  return [authenticate, authorize(...policy)];
+}

@@ -1,0 +1,26 @@
+import { randomUUID } from 'node:crypto';
+import { inject } from 'vitest';
+import mongoose from 'mongoose';
+
+/**
+ * Call at the top of an integration/API test file.
+ * Connects to the shared in-memory MongoDB (started in globalSetup) using a database
+ * unique to this file, and empties every collection between tests.
+ */
+export function useTestDb() {
+  beforeAll(async () => {
+    await mongoose.connect(inject('mongoUri'), { dbName: `test-${randomUUID()}` });
+    // Build unique indexes now, so duplicate-key tests don't race the background build.
+    await mongoose.connection.syncIndexes();
+  });
+
+  afterEach(async () => {
+    const collections = Object.values(mongoose.connection.collections);
+    await Promise.all(collections.map((c) => c.deleteMany({})));
+  });
+
+  afterAll(async () => {
+    await mongoose.connection.dropDatabase();
+    await mongoose.disconnect();
+  });
+}
