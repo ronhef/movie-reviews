@@ -1,97 +1,97 @@
 # Movie Reviews API
 
-REST API למאגר סרטים וביקורות: Node.js, Express 5, TypeScript, MongoDB (Mongoose), JWT, Swagger, Vitest.
+A REST API for movies, reviews and ratings, built with Node.js, Express 5, TypeScript, MongoDB (Mongoose), JWT, Swagger and Vitest.
 
-## הרצה
+## Getting started
 
 ```bash
 npm install
-cp .env.example .env          # ולעדכן JWT_SECRET
-docker compose up -d          # MongoDB מקומי (או MONGO_URI של Atlas ב-.env)
-npm run seed                  # אופציונלי: admin@example.com / user@example.com, סיסמה password123
+cp .env.example .env          # then set JWT_SECRET
+docker compose up -d          # local MongoDB (or put an Atlas MONGO_URI in .env)
+npm run seed                  # optional: admin@example.com / user@example.com, password "password123"
 npm run dev
 ```
 
 - API: http://localhost:3000/api
 - Swagger: http://localhost:3000/api-docs
 
-## סקריפטים
+## Scripts
 
-| פקודה                      | מה עושה                                 |
-| -------------------------- | --------------------------------------- |
-| `npm run dev`              | שרת פיתוח עם טעינה מחדש                 |
-| `npm run build` / `start`  | קומפילציה ל-`dist` והרצה                |
-| `npm test`                 | כל הבדיקות (MongoDB בזיכרון, בלי התקנה) |
-| `npm run test:unit`        | בדיקות Unit בלבד                        |
-| `npm run test:integration` | בדיקות Integration בלבד                 |
-| `npm run test:api`         | בדיקות API בלבד                         |
-| `npm run test:coverage`    | דוח כיסוי                               |
-| `npm run typecheck`        | בדיקת טיפוסים                           |
+| Command                    | What it does                                      |
+| -------------------------- | ------------------------------------------------- |
+| `npm run dev`              | Dev server with reload on change                  |
+| `npm run build` / `start`  | Compile to `dist` and run it                      |
+| `npm test`                 | All tests (in-memory MongoDB, nothing to install) |
+| `npm run test:unit`        | Unit tests only                                   |
+| `npm run test:integration` | Integration tests only                            |
+| `npm run test:api`         | API tests only                                    |
+| `npm run test:coverage`    | Coverage report                                   |
+| `npm run typecheck`        | Type check                                        |
 
-## מבנה
+## Project structure
 
 ```
 src/
-  config/            env (עם ולידציה), חיבור DB
-  core/              תשתית גנרית - לא יודעת כלום על סרטים
+  config/            env (validated), DB connection
+  core/              generic infrastructure - knows nothing about movies
     crud/            BaseRepository, BaseService, CrudController, createCrudRouter, crudDocs
-    query/           parseListQuery: סינון, חיפוש, מיון ודפדוף לפי הגדרה
+    query/           parseListQuery: filtering, search, sorting and pagination from config
     middlewares/     authenticate, authorize, access(policy), validate, errorHandler
-    auth/            JWT, תפקידים
-    docs/            OpenAPI registry (Swagger נבנה מסכמות ה-zod)
+    auth/            JWT, roles
+    docs/            OpenAPI registry (Swagger is generated from the zod schemas)
     errors/          AppError
-  modules/           משאבים: model, schemas (zod), service, routes
+  modules/           resources: model, schemas (zod), service, routes
     auth/ users/ movies/ reviews/
-  container.ts       יצירת repositories/services וחיבור התלויות
-  routes.ts          חיבור כל המודולים ל-/api
-  app.ts             בניית ה-Express app (בלי listen, בשביל הבדיקות)
-  server.ts          חיבור DB + listen
+  container.ts       creates repositories/services and wires their dependencies
+  routes.ts          mounts every module under /api
+  app.ts             builds the Express app (no listen, so tests can use it)
+  server.ts          connects to the DB and listens
 tests/
   unit/ integration/ api/   setup/ helpers/
 ```
 
-## השכבה הגנרית
+## The generic layer
 
-כל משאב מקבל חמישה endpoints מקריאה אחת ל-`mountCrud`, כולל ולידציה, הרשאות ותיעוד Swagger:
+Each resource gets five endpoints from a single `mountCrud` call, including validation, access control and Swagger docs:
 
 ```ts
 mountCrud(api, '/movies', {
-  service, // BaseService או מחלקה שיורשת ממנו
-  schemas: { create, update, entity }, // zod: ולידציה + Swagger
+  service, // BaseService or a subclass of it
+  schemas: { create, update, entity }, // zod: validation + Swagger
   list: {
     filterable: { genres: 'string', releaseYear: 'number' }, // ?genres=Drama&releaseYear=1999
     searchable: ['title', 'description'], // ?search=matrix
     sortable: ['title', 'releaseYear', 'avgRating'], // ?sort=-avgRating,title
   },
-  actions: ['list', 'get', 'create', 'update', 'remove'], // ברירת מחדל: הכל
+  actions: ['list', 'get', 'create', 'update', 'remove'], // default: all
   access: { remove: ['admin'] }, // 'public' | 'authenticated' | 'owner' | Role[]
-  parent: { param: 'movieId', field: 'movie', name: 'Movie', exists }, // משאב מקונן
+  parent: { param: 'movieId', field: 'movie', name: 'Movie', exists }, // nested resource
   docs: { tag: 'Movies', resourceName: 'movie' },
 });
 ```
 
-| פעולה  | נתיב          | הרשאת ברירת מחדל |
+| Action | Route         | Default access   |
 | ------ | ------------- | ---------------- |
 | list   | `GET /`       | public           |
 | get    | `GET /:id`    | public           |
 | create | `POST /`      | authenticated    |
-| update | `PATCH /:id`  | owner (או admin) |
-| remove | `DELETE /:id` | owner (או admin) |
+| update | `PATCH /:id`  | owner (or admin) |
+| remove | `DELETE /:id` | owner (or admin) |
 
-**הוספת משאב חדש:** model + סכמות zod + `new BaseService(repo, { resourceName, ownerField })` + `mountCrud`.
-**לוגיקה ייחודית:** יורשים מ-`BaseService` ודורסים מתודה, עם קריאה ל-`super` (ראו `MovieService`, `ReviewService`).
+**Adding a resource:** a model, zod schemas, `new BaseService(repo, { resourceName, ownerField })` and a `mountCrud` call.
+**Resource-specific logic:** extend `BaseService` and override a method, calling `super` (see `MovieService`, `ReviewService`).
 
-פורמט תשובות: `{ data }` לפריט, `{ data: [...], meta: { total, page, limit, totalPages } }` לרשימה, `{ error: { message, details? } }` לשגיאה.
+Response format: `{ data }` for a single item, `{ data: [...], meta: { total, page, limit, totalPages } }` for a list, `{ error: { message, details? } }` for an error.
 
-## החלטות תכנון (הפרטים שהמטלה השאירה פתוחים)
+## Design decisions (details the assignment left open)
 
-- **קריאה פתוחה לכולם**, יצירה דורשת התחברות, עריכה ומחיקה רק למי שיצר את המשאב או ל-admin.
-- **`createdBy` נשמר על הסרט** ו-**`user` על הביקורת**, ונקבעים מהטוקן ולא מגוף הבקשה.
-- **ביקורת אחת למשתמש לכל סרט** (בדיקה בשירות + אינדקס ייחודי ב-DB). כפילות מחזירה 409.
-- **`avgRating` ו-`reviewsCount` נשמרים על הסרט** ומחושבים מחדש בכל הוספה, עריכה או מחיקה של ביקורת. ככה הצגה ומיון לפי דירוג מהירים.
-- **מחיקת סרט מוחקת את הביקורות שלו.**
-- **דירוג: מספר שלם 1–10.** הטקסט אופציונלי.
-- **הרשמה תמיד יוצרת `user`.** רק admin יכול לשנות תפקיד (`PATCH /api/users/:id`). ה-admin הראשון נוצר ב-`npm run seed`.
+- **Reading is public**, creating requires login, and only the creator or an admin can edit or delete.
+- **`createdBy` is stored on the movie** and **`user` on the review**. Both come from the token, never from the request body.
+- **One review per user per movie** (checked in the service and enforced by a unique DB index). A duplicate returns 409.
+- **`avgRating` and `reviewsCount` are stored on the movie** and recalculated whenever a review is added, edited or deleted, so showing and sorting by rating is fast.
+- **Deleting a movie deletes its reviews.**
+- **Ratings are integers from 1 to 10.** Review text is optional.
+- **Registration always creates a `user`.** Only an admin can change a role (`PATCH /api/users/:id`). The first admin is created by `npm run seed`.
 
 ## Endpoints
 
