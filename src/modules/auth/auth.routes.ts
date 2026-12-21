@@ -25,7 +25,7 @@ export function registerAuthRoutes(api: Router, service: AuthService) {
     request: { body: { content: json(registerSchema) } },
     responses: {
       201: { description: 'Registered', content: json(AuthResponse) },
-      ...errorResponses([400, 409]),
+      ...errorResponses([400, 409, 429]),
     },
   });
   registry.registerPath({
@@ -36,7 +36,7 @@ export function registerAuthRoutes(api: Router, service: AuthService) {
     request: { body: { content: json(loginSchema) } },
     responses: {
       200: { description: 'Logged in', content: json(AuthResponse) },
-      ...errorResponses([400, 401]),
+      ...errorResponses([400, 401, 429]),
     },
   });
   registry.registerPath({

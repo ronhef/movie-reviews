@@ -17,16 +17,31 @@ npm run dev
 
 ## Scripts
 
-| Command                    | What it does                                      |
-| -------------------------- | ------------------------------------------------- |
-| `npm run dev`              | Dev server with reload on change                  |
-| `npm run build` / `start`  | Compile to `dist` and run it                      |
-| `npm test`                 | All tests (in-memory MongoDB, nothing to install) |
-| `npm run test:unit`        | Unit tests only                                   |
-| `npm run test:integration` | Integration tests only                            |
-| `npm run test:api`         | API tests only                                    |
-| `npm run test:coverage`    | Coverage report                                   |
-| `npm run typecheck`        | Type check                                        |
+| Command                           | What it does                                       |
+| --------------------------------- | -------------------------------------------------- |
+| `npm run dev`                     | Dev server with reload on change                   |
+| `npm run build` / `start`         | Compile to `dist` and run it                       |
+| `npm test`                        | All tests (in-memory MongoDB, nothing to install)  |
+| `npm run test:unit`               | Unit tests only                                    |
+| `npm run test:integration`        | Integration tests only                             |
+| `npm run test:api`                | API tests only                                     |
+| `npm run test:coverage`           | Coverage report                                    |
+| `npm run typecheck`               | Type check                                         |
+| `npm run lint` / `lint:fix`       | ESLint (typescript-eslint), optionally auto-fixing |
+| `npm run format` / `format:check` | Format with Prettier, or only check it             |
+
+CI (GitHub Actions) runs lint, format check, typecheck, tests and build on every pull request and on every push to `main`.
+
+## Environment variables
+
+| Variable                    | Default    | Notes                                                                           |
+| --------------------------- | ---------- | ------------------------------------------------------------------------------- |
+| `MONGO_URI`                 | (required) | The server refuses to start without it                                          |
+| `JWT_SECRET`                | (required) | The server refuses to start without it                                          |
+| `JWT_EXPIRES_IN`            | `1d`       | Token lifetime                                                                  |
+| `PORT`                      | `3000`     |                                                                                 |
+| `AUTH_RATE_LIMIT_MAX`       | `20`       | Requests per window to `/auth/login` and `/auth/register`, per IP; over it, 429 |
+| `AUTH_RATE_LIMIT_WINDOW_MS` | `900000`   | Rate limit window (15 minutes)                                                  |
 
 ## Project structure
 

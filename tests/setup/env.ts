@@ -4,3 +4,5 @@ process.env.JWT_SECRET = 'test-secret';
 process.env.JWT_EXPIRES_IN = '1h';
 // Placeholder: the real URI comes from mongodb-memory-server in useTestDb().
 process.env.MONGO_URI ??= 'mongodb://placeholder';
+// Tests register and log in many times from the same IP; the limit itself has its own test.
+process.env.AUTH_RATE_LIMIT_MAX = '10000';

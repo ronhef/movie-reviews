@@ -22,6 +22,8 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
 
   // Malformed JSON body (thrown by express.json())
   if (err?.type === 'entity.parse.failed') return send(400, 'Malformed JSON body');
+  // Body over the express.json() size limit
+  if (err?.type === 'entity.too.large') return send(413, 'Request body too large');
 
   if (process.env.NODE_ENV !== 'test') console.error(err);
   return send(500, 'Internal server error');
