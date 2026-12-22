@@ -1,0 +1,2 @@
+# Same line endings on every OS, so `npm run format:check` also passes on a Windows clone
+* text=auto eol=lf

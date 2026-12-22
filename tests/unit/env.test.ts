@@ -34,6 +34,10 @@ describe('parseEnv', () => {
     expect(() => parseEnv({ PORT: 'abc' })).toThrow(/PORT[\s\S]*MONGO_URI[\s\S]*JWT_SECRET/);
   });
 
+  it.each(['abc', '3600', '1 day', ''])('rejects JWT_EXPIRES_IN="%s"', (value) => {
+    expect(() => parseEnv({ ...valid, JWT_EXPIRES_IN: value })).toThrow('JWT_EXPIRES_IN');
+  });
+
   it('rejects an unknown NODE_ENV', () => {
     expect(() => parseEnv({ ...valid, NODE_ENV: 'staging' })).toThrow('NODE_ENV');
   });

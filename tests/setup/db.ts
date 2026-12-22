@@ -4,12 +4,15 @@ import mongoose from 'mongoose';
 
 /**
  * Call at the top of an integration/API test file.
- * Connects to the shared in-memory MongoDB (started in globalSetup) using a database
- * unique to this file, and empties every collection between tests.
+ * Connects to the server chosen in globalSetup using a temporary database unique to this
+ * file (never the one named in MONGO_URI), and empties every collection between tests.
  */
 export function useTestDb() {
+  // Short on purpose: Atlas free clusters limit database names to 38 bytes
+  const dbName = `test-${randomUUID().slice(0, 13)}`;
+
   beforeAll(async () => {
-    await mongoose.connect(inject('mongoUri'), { dbName: `test-${randomUUID()}` });
+    await mongoose.connect(inject('mongoUri'), { dbName });
     // Build unique indexes now, so duplicate-key tests don't race the background build.
     await mongoose.connection.syncIndexes();
   });
