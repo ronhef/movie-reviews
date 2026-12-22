@@ -15,8 +15,31 @@ describe('authenticate', () => {
     expect(next).toHaveBeenCalled();
   });
 
+  it('accepts the scheme in any letter case', () => {
+    const req = reqWith(`bearer ${signToken({ id: 'u1', role: 'user' })}`);
+    authenticate(req, res(), vi.fn());
+    expect(req.user?.id).toBe('u1');
+  });
+
+  it('signs tokens with the user id as sub, the role and an expiry', () => {
+    const payload = jwt.decode(signToken({ id: 'u1', role: 'admin' })) as jwt.JwtPayload;
+    expect(payload).toMatchObject({ sub: 'u1', role: 'admin' });
+    expect(payload.exp! - payload.iat!).toBe(60 * 60); // JWT_EXPIRES_IN=1h in tests/setup/env.ts
+  });
+
   it.each([
     ['no header', undefined],
+    ['empty token', 'Bearer '],
+    [
+      'unsigned token',
+      `Bearer ${jwt.sign({ role: 'admin' }, '', { subject: 'u1', algorithm: 'none' })}`,
+    ],
+    [
+      'another algorithm',
+      `Bearer ${jwt.sign({ role: 'user' }, 'test-secret', { subject: 'u1', algorithm: 'HS512' })}`,
+    ],
+    ['unknown role', `Bearer ${jwt.sign({ role: 'root' }, 'test-secret', { subject: 'u1' })}`],
+    ['no subject', `Bearer ${jwt.sign({ role: 'user' }, 'test-secret')}`],
     ['wrong scheme', 'Basic abc'],
     ['garbage token', 'Bearer not-a-jwt'],
     ['wrong secret', `Bearer ${jwt.sign({ role: 'user' }, 'other', { subject: 'u1' })}`],
