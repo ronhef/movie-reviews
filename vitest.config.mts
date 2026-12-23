@@ -16,6 +16,8 @@ export default defineConfig({
       provider: 'v8',
       include: ['src/**/*.ts'],
       exclude: ['src/server.ts', 'src/scripts/**'],
+      // `npm run test:coverage` (and so CI) fails below these percentages
+      thresholds: { statements: 90, lines: 90, functions: 90, branches: 80 },
     },
   },
 });
