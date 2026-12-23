@@ -9,6 +9,8 @@ export interface ServiceOptions {
   resourceName: string;
   /** Field that stores the creating user's id. Filled on create, checked for 'owner' access. */
   ownerField?: string;
+  /** Fields that update() ignores, e.g. the parent reference. The owner field always is. */
+  immutableFields?: string[];
 }
 
 /** Per-request information the router passes to the service. */
@@ -54,27 +56,43 @@ export class BaseService<T> {
     data: Record<string, unknown>,
     ctx: RequestContext = {},
   ): Promise<HydratedDocument<T>> {
-    const existing = await this.getById(id, ctx);
-    this.assertCanModify(existing, ctx);
-    const updated = await this.repo.updateById(id, data as UpdateQuery<T>);
-    if (!updated) throw AppError.notFound(`${this.options.resourceName} not found`);
-    return updated;
+    const updated = await this.repo.updateOne(
+      this.modifiableBy(id, ctx),
+      this.withoutImmutable(data) as UpdateQuery<T>,
+    );
+    return updated ?? this.explainNoMatch(id, ctx);
   }
 
   async remove(id: string, ctx: RequestContext = {}): Promise<HydratedDocument<T>> {
-    const existing = await this.getById(id, ctx);
-    this.assertCanModify(existing, ctx);
-    await this.repo.deleteById(id);
-    return existing;
+    const removed = await this.repo.deleteOne(this.modifiableBy(id, ctx));
+    return removed ?? this.explainNoMatch(id, ctx);
   }
 
-  /** Owner-or-admin rule, applied only when the route asked for it. */
-  protected assertCanModify(doc: HydratedDocument<T>, ctx: RequestContext): void {
-    if (!ctx.enforceOwnership) return;
-    if (!ctx.user) throw AppError.unauthorized();
-    if (ctx.user.role === 'admin') return;
-    const field = this.options.ownerField;
-    const ownerId = field ? doc.get(field)?.toString() : undefined;
-    if (!ownerId || ownerId !== ctx.user.id) throw AppError.forbidden();
+  /**
+   * Matches the document only if the caller may change it. The owner-or-admin rule is part of
+   * the query, so a permitted change takes one database call and nothing can happen in between.
+   */
+  private modifiableBy(id: string, ctx: RequestContext): QueryFilter<T> {
+    const filter: Record<string, unknown> = { _id: id, ...ctx.scope };
+    if (ctx.enforceOwnership) {
+      if (!ctx.user) throw AppError.unauthorized();
+      if (ctx.user.role !== 'admin') {
+        // Without an owner field there is no owner, so only an admin may change it.
+        if (!this.options.ownerField) throw AppError.forbidden();
+        filter[this.options.ownerField] = ctx.user.id;
+      }
+    }
+    return filter as QueryFilter<T>;
+  }
+
+  /** Nothing matched modifiableBy(): 404 if the document is missing, otherwise 403. */
+  private async explainNoMatch(id: string, ctx: RequestContext): Promise<never> {
+    await this.getById(id, ctx);
+    throw AppError.forbidden();
+  }
+
+  private withoutImmutable(data: Record<string, unknown>): Record<string, unknown> {
+    const blocked = new Set([this.options.ownerField, ...(this.options.immutableFields ?? [])]);
+    return Object.fromEntries(Object.entries(data).filter(([field]) => !blocked.has(field)));
   }
 }

@@ -59,8 +59,19 @@ export class BaseRepository<T> {
       .exec()) as HydratedDocument<T> | null;
   }
 
-  async deleteById(id: string): Promise<HydratedDocument<T> | null> {
-    return (await this.model.findByIdAndDelete(id).exec()) as HydratedDocument<T> | null;
+  /** Updates the first match and returns it as it is after the update. */
+  async updateOne(
+    filter: QueryFilter<T>,
+    data: UpdateQuery<T>,
+  ): Promise<HydratedDocument<T> | null> {
+    return (await this.model
+      .findOneAndUpdate(filter, data, { returnDocument: 'after', runValidators: true })
+      .exec()) as HydratedDocument<T> | null;
+  }
+
+  /** Deletes the first match and returns it. */
+  async deleteOne(filter: QueryFilter<T>): Promise<HydratedDocument<T> | null> {
+    return (await this.model.findOneAndDelete(filter).exec()) as HydratedDocument<T> | null;
   }
 
   async deleteMany(filter: QueryFilter<T>): Promise<number> {

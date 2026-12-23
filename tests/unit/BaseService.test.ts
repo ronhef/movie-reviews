@@ -11,12 +11,15 @@ function fakeDoc(ownerId: string): Doc {
 }
 
 function setup(existing: Doc | null = null) {
+  const matches = (filter: { createdBy?: string }) =>
+    existing !== null && (filter.createdBy ?? existing.createdBy) === existing.createdBy;
   const repo = {
     findMany: vi.fn().mockResolvedValue({ items: [], total: 0, page: 1, limit: 20, totalPages: 0 }),
     findOne: vi.fn().mockResolvedValue(existing),
     create: vi.fn(async (data) => data),
-    updateById: vi.fn(async (_id, data) => ({ ...existing, ...data })),
-    deleteById: vi.fn().mockResolvedValue(existing),
+    // Like the database: matches only when the filter names the right owner (or no owner)
+    updateOne: vi.fn(async (filter, data) => (matches(filter) ? { ...existing, ...data } : null)),
+    deleteOne: vi.fn(async (filter) => (matches(filter) ? existing : null)),
   };
   const service = new BaseService(repo as unknown as BaseRepository<unknown>, {
     resourceName: 'Thing',
@@ -61,30 +64,72 @@ describe('BaseService', () => {
   describe('ownership', () => {
     const doc = fakeDoc('owner-id');
 
-    it('lets the owner update', async () => {
+    it('lets the owner update, in a single database call', async () => {
       const { service, repo } = setup(doc);
       await service.update(doc._id, { name: 'y' }, { user: owner, enforceOwnership: true });
-      expect(repo.updateById).toHaveBeenCalled();
+      expect(repo.updateOne).toHaveBeenCalledWith(
+        { _id: doc._id, createdBy: 'owner-id' },
+        { name: 'y' },
+      );
+      expect(repo.findOne).not.toHaveBeenCalled();
     });
 
     it('lets an admin delete', async () => {
       const { service, repo } = setup(doc);
       await service.remove(doc._id, { user: admin, enforceOwnership: true });
-      expect(repo.deleteById).toHaveBeenCalledWith(doc._id);
+      expect(repo.deleteOne).toHaveBeenCalledWith({ _id: doc._id });
     });
 
     it('blocks other users with 403', async () => {
+      const { service } = setup(doc);
+      const ctx = { user: stranger, enforceOwnership: true };
+      await expect(service.update(doc._id, {}, ctx)).rejects.toMatchObject({ statusCode: 403 });
+      await expect(service.remove(doc._id, ctx)).rejects.toMatchObject({ statusCode: 403 });
+    });
+
+    it('reports a missing document as 404, not 403', async () => {
+      const { service } = setup(null);
+      const ctx = { user: stranger, enforceOwnership: true };
+      await expect(service.update('id', {}, ctx)).rejects.toMatchObject({ statusCode: 404 });
+      await expect(service.remove('id', ctx)).rejects.toMatchObject({ statusCode: 404 });
+    });
+
+    it('requires a user', async () => {
       const { service, repo } = setup(doc);
+      await expect(service.remove(doc._id, { enforceOwnership: true })).rejects.toMatchObject({
+        statusCode: 401,
+      });
+      expect(repo.deleteOne).not.toHaveBeenCalled();
+    });
+
+    it('allows only admins when the resource has no owner field', async () => {
+      const { repo } = setup(doc);
+      const service = new BaseService(repo as unknown as BaseRepository<unknown>, {
+        resourceName: 'Thing',
+      });
       await expect(
-        service.remove(doc._id, { user: stranger, enforceOwnership: true }),
+        service.remove(doc._id, { user: owner, enforceOwnership: true }),
       ).rejects.toMatchObject({ statusCode: 403 });
-      expect(repo.deleteById).not.toHaveBeenCalled();
+      expect(repo.deleteOne).not.toHaveBeenCalled();
+      await service.remove(doc._id, { user: admin, enforceOwnership: true });
+      expect(repo.deleteOne).toHaveBeenCalled();
     });
 
     it('is skipped when the route does not enforce it', async () => {
       const { service, repo } = setup(doc);
       await service.remove(doc._id, { user: stranger });
-      expect(repo.deleteById).toHaveBeenCalled();
+      expect(repo.deleteOne).toHaveBeenCalledWith({ _id: doc._id });
     });
+  });
+
+  it('update() ignores the owner field and immutable fields', async () => {
+    const { repo } = setup(fakeDoc('owner-id'));
+    const service = new BaseService(repo as unknown as BaseRepository<unknown>, {
+      resourceName: 'Thing',
+      ownerField: 'createdBy',
+      immutableFields: ['movie'],
+    });
+    await service.update('id', { name: 'y', createdBy: 'spoofed', movie: 'other' });
+    expect(repo.updateOne).toHaveBeenCalledWith({ _id: 'id' }, { name: 'y' });
   });
 });

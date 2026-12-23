@@ -95,8 +95,11 @@ mountCrud(api, '/movies', {
 | update | `PATCH /:id`  | owner (or admin) |
 | remove | `DELETE /:id` | owner (or admin) |
 
+An action that is not listed in `actions` has no route, so calling it returns 404.
+
 **Adding a resource:** a model, zod schemas, `new BaseService(repo, { resourceName, ownerField })` and a `mountCrud` call.
 **Resource-specific logic:** extend `BaseService` and override a method, calling `super` (see `MovieService`, `ReviewService`).
+**Protected fields:** `update` ignores the `ownerField` and anything in `immutableFields` (such as a review's `movie`), even if a schema lets them through.
 
 Response format: `{ data }` for a single item, `{ data: [...], meta: { total, page, limit, totalPages } }` for a list, `{ error: { message, details? } }` for an error.
 
@@ -104,6 +107,8 @@ Response format: `{ data }` for a single item, `{ data: [...], meta: { total, pa
 
 - **Reading is public**, creating requires login, and only the creator or an admin can edit or delete.
 - **`createdBy` is stored on the movie** and **`user` on the review**. Both come from the token, never from the request body.
+- **Updates use `PATCH` only, there is no `PUT`.** Clients send just the fields that change. A `PUT` replaces the whole item, so a forgotten field would be erased.
+- **The ownership check is part of the update or delete query.** An allowed change takes one database call, and only a failed one needs a second, to tell 404 from 403.
 - **One review per user per movie** (checked in the service and enforced by a unique DB index). A duplicate returns 409.
 - **`avgRating` and `reviewsCount` are stored on the movie** and recalculated whenever a review is added, edited or deleted, so showing and sorting by rating is fast.
 - **Deleting a movie deletes its reviews.**

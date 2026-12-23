@@ -9,7 +9,7 @@ export class ReviewService extends BaseService<IReview> {
     private readonly reviews: ReviewRepository,
     private readonly movies: MovieService,
   ) {
-    super(reviews, { resourceName: 'Review', ownerField: 'user' });
+    super(reviews, { resourceName: 'Review', ownerField: 'user', immutableFields: ['movie'] });
   }
 
   override async create(data: Record<string, unknown>, ctx: RequestContext = {}) {
