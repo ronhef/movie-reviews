@@ -1,6 +1,7 @@
 import type { ZodType } from 'zod';
 import type { AccessPolicy } from '../middlewares/auth';
 import { errorResponses, registry, security, z } from '../docs/openapi';
+import { rangeParams } from '../query/listQuery';
 import type { CrudAction, CrudOptions } from './createCrudRouter';
 
 const toOpenApiPath = (expressPath: string) => expressPath.replace(/:(\w+)/g, '{$1}');
@@ -24,7 +25,9 @@ function listQuerySchema(options: CrudOptions<unknown>) {
       .int()
       .min(1)
       .optional()
-      .openapi({ description: `Page size (max ${cfg.maxLimit ?? 100})` }),
+      .openapi({
+        description: `Page size (default ${cfg.defaultLimit ?? 20}, max ${cfg.maxLimit ?? 100})`,
+      }),
   };
   if (cfg.sortable?.length) {
     shape.sort = z
@@ -38,11 +41,25 @@ function listQuerySchema(options: CrudOptions<unknown>) {
     shape.search = z
       .string()
       .optional()
-      .openapi({ description: `Searches in: ${cfg.searchable.join(', ')}` });
+      .openapi({ description: `Case-insensitive partial match in: ${cfg.searchable.join(', ')}` });
   }
   for (const [field, type] of Object.entries(cfg.filterable ?? {})) {
     const base = type === 'number' ? z.number() : type === 'boolean' ? z.boolean() : z.string();
-    shape[field] = base.optional().openapi({ description: `Exact match on ${field}` });
+    const note = type === 'string' ? ' (case-insensitive)' : '';
+    shape[field] = base.optional().openapi({
+      description: `Exact match on ${field}${note}. Repeat the parameter to match any of several values`,
+    });
+    if (type === 'number') {
+      const { min, max } = rangeParams(field);
+      shape[min] = z
+        .number()
+        .optional()
+        .openapi({ description: `Lowest ${field}, inclusive` });
+      shape[max] = z
+        .number()
+        .optional()
+        .openapi({ description: `Highest ${field}, inclusive` });
+    }
   }
   return z.object(shape);
 }

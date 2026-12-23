@@ -5,7 +5,10 @@ export type FilterType = 'string' | 'number' | 'boolean' | 'objectId';
 
 /** Declares, per resource, which query-string options the list endpoint accepts. */
 export interface ListQueryConfig {
-  /** Exact-match filters, e.g. { genre: 'string', releaseYear: 'number' } -> ?genre=Drama&releaseYear=1999 */
+  /**
+   * Exact-match filters, e.g. { genre: 'string', releaseYear: 'number' } -> ?genre=Drama&releaseYear=1999
+   * A number field also gets an inclusive range: ?minReleaseYear=1990&maxReleaseYear=2000
+   */
   filterable?: Record<string, FilterType>;
   /** Fields searched (case-insensitive, partial match) by ?search=... */
   searchable?: string[];
@@ -26,6 +29,12 @@ export interface ListQuery {
 
 type RawQuery = Record<string, unknown>;
 
+/** Names of the range parameters for a number field: releaseYear -> minReleaseYear, maxReleaseYear */
+export function rangeParams(field: string): { min: string; max: string } {
+  const name = field.charAt(0).toUpperCase() + field.slice(1);
+  return { min: `min${name}`, max: `max${name}` };
+}
+
 const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 function single(raw: RawQuery, key: string): string | undefined {
@@ -39,7 +48,8 @@ function positiveInt(raw: RawQuery, key: string, fallback: number): number {
   const value = single(raw, key);
   if (value === undefined) return fallback;
   const n = Number(value);
-  if (!Number.isInteger(n) || n < 1)
+  // "Safe" also rejects numbers like 1e300, which MongoDB could not skip to
+  if (!Number.isSafeInteger(n) || n < 1)
     throw AppError.badRequest(`"${key}" must be a positive integer`);
   return n;
 }
@@ -64,6 +74,23 @@ function convert(key: string, type: FilterType, value: string): unknown {
       // case-insensitive exact match (also matches an element inside array fields)
       return new RegExp(`^${escapeRegex(value)}$`, 'i');
   }
+}
+
+function parseRange(raw: RawQuery, field: string): { $gte?: number; $lte?: number } {
+  const names = rangeParams(field);
+  const bound = (key: string) => {
+    const value = single(raw, key);
+    return value === undefined ? undefined : (convert(key, 'number', value) as number);
+  };
+  const min = bound(names.min);
+  const max = bound(names.max);
+  if (min !== undefined && max !== undefined && min > max) {
+    throw AppError.badRequest(`"${names.min}" must not be greater than "${names.max}"`);
+  }
+  return {
+    ...(min !== undefined && { $gte: min }),
+    ...(max !== undefined && { $lte: max }),
+  };
 }
 
 function parseSort(spec: string, allowed: string[]): Record<string, 1 | -1> {
@@ -100,12 +127,18 @@ export function parseListQuery(raw: RawQuery, config: ListQueryConfig = {}): Lis
 
   const filter: Record<string, unknown> = {};
   for (const [key, type] of Object.entries(config.filterable ?? {})) {
+    const range = type === 'number' ? parseRange(raw, key) : {};
+    const hasRange = Object.keys(range).length > 0;
     const value = raw[key];
-    if (value === undefined) continue;
+    if (value === undefined) {
+      if (hasRange) filter[key] = range;
+      continue;
+    }
     const values = (Array.isArray(value) ? value : [value]).map((v) =>
       convert(key, type, String(v)),
     );
-    filter[key] = values.length === 1 ? values[0] : { $in: values };
+    if (hasRange) filter[key] = { $in: values, ...range };
+    else filter[key] = values.length === 1 ? values[0] : { $in: values };
   }
 
   const search = single(raw, 'search')?.trim();

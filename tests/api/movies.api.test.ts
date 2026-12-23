@@ -1,6 +1,7 @@
 import request from 'supertest';
 import { Types } from 'mongoose';
 import { createApp } from '../../src/app';
+import { MovieModel } from '../../src/modules/movies/movie.model';
 import { useTestDb } from '../setup/db';
 import { auth, createMovie, createUser, movieInput } from '../helpers/factories';
 
@@ -124,6 +125,62 @@ describe('Movies API', () => {
       const res = await request(app).get('/api/movies?sort=title&limit=2&page=2');
       expect(titles(res)).toEqual(['The Matrix']);
       expect(res.body.meta).toEqual({ total: 3, page: 2, limit: 2, totalPages: 2 });
+    });
+
+    it('returns an empty page, with the real total, past the last one', async () => {
+      const res = await request(app).get('/api/movies?limit=2&page=9');
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ data: [], meta: { total: 3, page: 9, limit: 2, totalPages: 2 } });
+    });
+
+    it('rejects an absurd page number instead of failing', async () => {
+      expect((await request(app).get('/api/movies?page=1e300')).status).toBe(400);
+      expect((await request(app).get(`/api/movies?page=${Number.MAX_SAFE_INTEGER}`)).status).toBe(
+        200,
+      );
+    });
+
+    it('shows every movie exactly once across pages when the sort values are equal', async () => {
+      const { user } = await createUser();
+      await MovieModel.insertMany(
+        Array.from({ length: 40 }, (_, i) => ({
+          ...movieInput({ title: `Movie ${i}` }),
+          createdBy: user.id,
+        })),
+      );
+      const ids: string[] = [];
+      for (let page = 1; page <= 9; page++) {
+        const res = await request(app).get(`/api/movies?sort=-avgRating&limit=5&page=${page}`);
+        ids.push(...res.body.data.map((m: { id: string }) => m.id));
+      }
+      expect(ids).toHaveLength(43);
+      expect(new Set(ids).size).toBe(43);
+    });
+
+    it('filters by a range of years', async () => {
+      const get = async (query: string) =>
+        titles(await request(app).get(`/api/movies?sort=releaseYear&${query}`));
+      expect(await get('minReleaseYear=1999&maxReleaseYear=2001')).toEqual([
+        'The Matrix',
+        'Amélie',
+      ]);
+      expect(await get('minReleaseYear=2002')).toEqual(['Inception']);
+      expect((await request(app).get('/api/movies?minReleaseYear=abc')).status).toBe(400);
+    });
+
+    it('combines search, filter and range', async () => {
+      const res = await request(app).get(
+        '/api/movies?search=the&genres=sci-fi&maxReleaseYear=2000',
+      );
+      expect(titles(res)).toEqual(['The Matrix']);
+    });
+
+    it('does not let the query string inject MongoDB operators', async () => {
+      for (const query of ['releaseYear[$gt]=2005', '$where=false', 'title[$ne]=x']) {
+        const res = await request(app).get(`/api/movies?${query}`);
+        expect(res.status).toBe(200);
+        expect(res.body.meta.total).toBe(3); // ignored, so nothing is filtered out
+      }
     });
 
     it('rejects an unknown sort field', async () => {
