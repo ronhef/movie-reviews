@@ -1,12 +1,11 @@
 import type { Router } from 'express';
 import { mountCrud } from '../../core/crud/createCrudRouter';
-import type { BaseService } from '../../core/crud/BaseService';
 import { updateUserSchema, UserEntity } from './user.schemas';
-import type { IUser } from './user.model';
+import type { UserService } from './user.service';
 
 const adminOnly = ['admin'] as const;
 
-export function registerUserRoutes(api: Router, service: BaseService<IUser>) {
+export function registerUserRoutes(api: Router, service: UserService) {
   // Users are created through /auth/register, so 'create' is not exposed here.
   mountCrud(api, '/users', {
     service,
