@@ -1,4 +1,5 @@
 import type { ZodType } from 'zod';
+import { BODY_ERRORS, idExample, validationExample, type ErrorExample } from '../docs/openapi';
 import type { AccessPolicy } from '../middlewares/auth';
 import { errorResponses, registry, security, z } from '../docs/openapi';
 import type { CrudAction, CrudOptions } from './createCrudRouter';
@@ -9,9 +10,7 @@ const pathParams = (expressPath: string) => [...expressPath.matchAll(/:(\w+)/g)]
 function paramsSchema(names: string[]) {
   if (names.length === 0) return undefined;
   return z.object(
-    Object.fromEntries(
-      names.map((n) => [n, z.string().openapi({ example: '665f1c2e8b3f4a0012345678' })]),
-    ),
+    Object.fromEntries(names.map((n) => [n, z.string().openapi({ example: idExample })])),
   );
 }
 
@@ -47,6 +46,18 @@ function listQuerySchema(options: CrudOptions<unknown>) {
   return z.object(shape);
 }
 
+function accessNote(policy: AccessPolicy): string {
+  if (policy === 'public') return 'No login needed.';
+  if (policy === 'authenticated') return 'Requires login.';
+  if (policy === 'owner') return 'Only the creator or an admin.';
+  return `Only for: ${policy.join(', ')}.`;
+}
+
+function accessErrors(policy: AccessPolicy): number[] {
+  if (policy === 'public') return [];
+  return policy === 'authenticated' ? [401] : [401, 403];
+}
+
 /** Registers Swagger docs for the endpoints a CRUD router exposes. */
 export function registerCrudDocs<T>(
   expressPath: string,
@@ -54,30 +65,58 @@ export function registerCrudDocs<T>(
   policyOf: (a: CrudAction) => AccessPolicy,
 ): void {
   if (!options.docs) return;
-  const { tag, resourceName } = options.docs;
+  const { tag, resourceName, notes = {} } = options.docs;
   const actions = new Set(options.actions ?? ['list', 'get', 'create', 'update', 'remove']);
   const base = toOpenApiPath(expressPath);
+  const itemPath = `${base}/{id}`;
   const parentParams = pathParams(expressPath);
+  const parentParamsSchema = paramsSchema(parentParams);
+  const itemParams = paramsSchema([...parentParams, 'id']);
   const entity = options.schemas.entity ?? z.object({}).passthrough();
   const json = (schema: ZodType) => ({ 'application/json': { schema } });
+  const item = json(z.object({ data: entity }));
 
-  const authBits = (a: CrudAction) => {
-    const p = policyOf(a);
-    if (p === 'public') return { errors: [] as number[], security: undefined };
-    return { errors: p === 'authenticated' ? [401] : [401, 403], security };
+  const label = resourceName[0].toUpperCase() + resourceName.slice(1);
+  const parent = options.parent;
+  const invalidBody = validationExample('fieldName', 'Why the value was rejected');
+
+  /** The parts every action has: access, description and errors, plus the resource's own notes. */
+  const common = (action: CrudAction, codes: number[], badRequest: ErrorExample = 'Invalid id') => {
+    const policy = policyOf(action);
+    const note = notes[action];
+    // Without an :id in the route, the only thing that can be missing is the parent
+    const missing = parent && (action === 'list' || action === 'create') ? parent.name : label;
+    return {
+      tags: [tag],
+      description: [note?.description, accessNote(policy)].filter(Boolean).join(' '),
+      security: policy === 'public' ? undefined : security,
+      errors: errorResponses(
+        [
+          ...codes,
+          ...accessErrors(policy),
+          ...(parentParams.length ? [404] : []),
+          ...Object.keys(note?.errors ?? {}).map(Number),
+        ],
+        {
+          400: badRequest,
+          404: `${missing} not found`,
+          ...note?.errors,
+        },
+      ),
+    };
   };
-  const notFound = parentParams.length ? [404] : [];
 
   if (actions.has('list')) {
-    const auth = authBits('list');
+    const { errors, ...rest } = common('list', [400], '"page" must be a positive integer');
     registry.registerPath({
+      ...rest,
       method: 'get',
       path: base,
-      tags: [tag],
-      summary: `List ${resourceName}s`,
-      security: auth.security,
+      summary: parent
+        ? `List the ${resourceName}s of one ${parent.field}`
+        : `List ${resourceName}s`,
       request: {
-        params: paramsSchema(parentParams),
+        params: parentParamsSchema,
         query: listQuerySchema(options as CrudOptions<unknown>),
       },
       responses: {
@@ -87,83 +126,70 @@ export function registerCrudDocs<T>(
             z.object({
               data: z.array(entity),
               meta: z.object({
-                total: z.number(),
-                page: z.number(),
-                limit: z.number(),
-                totalPages: z.number(),
+                total: z.number().int().openapi({ example: 1 }),
+                page: z.number().int().openapi({ example: 1 }),
+                limit: z.number().int().openapi({ example: 20 }),
+                totalPages: z.number().int().openapi({ example: 1 }),
               }),
             }),
           ),
         },
-        ...errorResponses([400, ...auth.errors, ...notFound]),
+        ...errors,
       },
     });
   }
 
   if (actions.has('create') && options.schemas.create) {
-    const auth = authBits('create');
+    const { errors, ...rest } = common('create', BODY_ERRORS, invalidBody);
     registry.registerPath({
+      ...rest,
       method: 'post',
       path: base,
-      tags: [tag],
       summary: `Create a ${resourceName}`,
-      security: auth.security,
       request: {
-        params: paramsSchema(parentParams),
-        body: { content: json(options.schemas.create) },
+        params: parentParamsSchema,
+        body: { required: true, content: json(options.schemas.create) },
       },
-      responses: {
-        201: { description: 'Created', content: json(z.object({ data: entity })) },
-        ...errorResponses([400, ...auth.errors, ...notFound, 409]),
-      },
+      responses: { 201: { description: 'Created', content: item }, ...errors },
     });
   }
 
-  const itemPath = `${base}/{id}`;
-  const itemParams = paramsSchema([...parentParams, 'id']);
-
   if (actions.has('get')) {
-    const auth = authBits('get');
+    const { errors, ...rest } = common('get', [400, 404]);
     registry.registerPath({
+      ...rest,
       method: 'get',
       path: itemPath,
-      tags: [tag],
       summary: `Get a ${resourceName} by id`,
-      security: auth.security,
       request: { params: itemParams },
-      responses: {
-        200: { description: 'Found', content: json(z.object({ data: entity })) },
-        ...errorResponses([400, ...auth.errors, 404]),
-      },
+      responses: { 200: { description: 'Found', content: item }, ...errors },
     });
   }
 
   if (actions.has('update') && options.schemas.update) {
-    const auth = authBits('update');
+    const { errors, ...rest } = common('update', [...BODY_ERRORS, 404], invalidBody);
     registry.registerPath({
+      ...rest,
       method: 'patch',
       path: itemPath,
-      tags: [tag],
       summary: `Update a ${resourceName}`,
-      security: auth.security,
-      request: { params: itemParams, body: { content: json(options.schemas.update) } },
-      responses: {
-        200: { description: 'Updated', content: json(z.object({ data: entity })) },
-        ...errorResponses([400, ...auth.errors, 404, 409]),
+      request: {
+        params: itemParams,
+        body: { required: true, content: json(options.schemas.update) },
       },
+      responses: { 200: { description: 'Updated', content: item }, ...errors },
     });
   }
 
   if (actions.has('remove')) {
-    const auth = authBits('remove');
+    const { errors, ...rest } = common('remove', [400, 404]);
     registry.registerPath({
+      ...rest,
       method: 'delete',
       path: itemPath,
-      tags: [tag],
       summary: `Delete a ${resourceName}`,
-      security: auth.security,
       request: { params: itemParams },
-      responses: { 204: { description: 'Deleted' }, ...errorResponses([400, ...auth.errors, 404]) },
+      responses: { 204: { description: 'Deleted' }, ...errors },
     });
   }
 }

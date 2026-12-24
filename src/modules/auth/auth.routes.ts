@@ -1,7 +1,14 @@
 import { Router } from 'express';
 import { authenticate } from '../../core/middlewares/auth';
 import { validateBody } from '../../core/middlewares/validate';
-import { errorResponses, registry, security, z } from '../../core/docs/openapi';
+import {
+  BODY_ERRORS,
+  errorResponses,
+  registry,
+  security,
+  validationExample,
+  z,
+} from '../../core/docs/openapi';
 import { UserEntity } from '../users/user.schemas';
 import { AuthResponse, loginSchema, registerSchema } from './auth.schemas';
 import { AuthController } from './auth.controller';
@@ -22,10 +29,15 @@ export function registerAuthRoutes(api: Router, service: AuthService) {
     path: '/auth/register',
     tags: ['Auth'],
     summary: 'Create an account',
-    request: { body: { content: json(registerSchema) } },
+    description:
+      'The new account always has the role `user`. Returns a token, so there is no need to log in after registering.',
+    request: { body: { required: true, content: json(registerSchema) } },
     responses: {
       201: { description: 'Registered', content: json(AuthResponse) },
-      ...errorResponses([400, 409, 429]),
+      ...errorResponses([...BODY_ERRORS, 409, 429], {
+        400: validationExample('email'),
+        409: 'Email is already registered',
+      }),
     },
   });
   registry.registerPath({
@@ -33,10 +45,15 @@ export function registerAuthRoutes(api: Router, service: AuthService) {
     path: '/auth/login',
     tags: ['Auth'],
     summary: 'Log in and get a JWT',
-    request: { body: { content: json(loginSchema) } },
+    description:
+      'Paste the `token` from the response into **Authorize** to use the protected routes.',
+    request: { body: { required: true, content: json(loginSchema) } },
     responses: {
       200: { description: 'Logged in', content: json(AuthResponse) },
-      ...errorResponses([400, 401, 429]),
+      ...errorResponses([...BODY_ERRORS, 401, 429], {
+        400: validationExample('password'),
+        401: 'Invalid email or password',
+      }),
     },
   });
   registry.registerPath({
@@ -44,6 +61,7 @@ export function registerAuthRoutes(api: Router, service: AuthService) {
     path: '/auth/me',
     tags: ['Auth'],
     summary: 'Current user',
+    description: 'The user the token belongs to. Requires login.',
     security,
     responses: {
       200: { description: 'Current user', content: json(z.object({ data: UserEntity })) },

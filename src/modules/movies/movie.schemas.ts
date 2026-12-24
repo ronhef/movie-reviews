@@ -1,4 +1,4 @@
-import { z } from '../../core/docs/openapi';
+import { idExample, timestamp, z } from '../../core/docs/openapi';
 import { FIRST_FILM_YEAR } from './movie.model';
 
 const maxYear = () => new Date().getFullYear() + 5;
@@ -22,7 +22,12 @@ export const createMovieSchema = z
       .max(100)
       .openapi({ example: 'Lana Wachowski, Lilly Wachowski' }),
     actors: names.optional().openapi({ example: ['Keanu Reeves', 'Carrie-Anne Moss'] }),
-    description: z.string().trim().max(5000).optional(),
+    description: z
+      .string()
+      .trim()
+      .max(5000)
+      .optional()
+      .openapi({ example: 'A hacker learns the truth about reality.' }),
   })
   .openapi('CreateMovie');
 
@@ -35,17 +40,20 @@ export const updateMovieSchema = createMovieSchema
 
 export const MovieEntity = z
   .object({
-    id: z.string(),
-    title: z.string(),
-    releaseYear: z.number(),
-    genres: z.array(z.string()),
-    director: z.string(),
-    actors: z.array(z.string()),
-    description: z.string().optional(),
-    createdBy: z.string(),
-    avgRating: z.number(),
-    reviewsCount: z.number(),
-    createdAt: z.string(),
-    updatedAt: z.string(),
+    id: z.string().openapi({ example: idExample }),
+    title: z.string().openapi({ example: 'The Matrix' }),
+    releaseYear: z.number().int().openapi({ example: 1999 }),
+    genres: z.array(z.string()).openapi({ example: ['Action', 'Sci-Fi'] }),
+    director: z.string().openapi({ example: 'Lana Wachowski, Lilly Wachowski' }),
+    actors: z.array(z.string()).openapi({ example: ['Keanu Reeves', 'Carrie-Anne Moss'] }),
+    description: z
+      .string()
+      .optional()
+      .openapi({ example: 'A hacker learns the truth about reality.' }),
+    createdBy: z.string().openapi({ example: idExample }),
+    avgRating: z.number().openapi({ example: 8.5 }),
+    reviewsCount: z.number().int().openapi({ example: 2 }),
+    createdAt: timestamp(),
+    updatedAt: timestamp(),
   })
   .openapi('Movie');

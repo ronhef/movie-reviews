@@ -18,6 +18,21 @@ export function registerUserRoutes(api: Router, service: UserService) {
       sortable: ['username', 'email', 'createdAt'],
       defaultSort: '-createdAt',
     },
-    docs: { tag: 'Users', resourceName: 'user' },
+    docs: {
+      tag: 'Users',
+      resourceName: 'user',
+      notes: {
+        update: {
+          description:
+            'Changes the username or role. A new role takes effect at the next login. Admins cannot remove their own admin role.',
+          errors: { 403: 'You cannot remove your own admin role' },
+        },
+        remove: {
+          description:
+            'Also deletes their reviews and updates the ratings. Movies they added stay. Admins cannot delete themselves.',
+          errors: { 403: 'You cannot delete your own account' },
+        },
+      },
+    },
   });
 }

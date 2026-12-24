@@ -12,7 +12,7 @@ npm run dev
 ```
 
 - API: http://localhost:3000/api
-- Swagger: http://localhost:3000/api-docs
+- Swagger: http://localhost:3000/api-docs (JSON: `/api-docs.json`)
 
 ## Scripts
 
@@ -97,6 +97,12 @@ mountCrud(api, '/movies', {
 **Resource-specific logic:** extend `BaseService` and override a method, calling `super` (see `MovieService`, `ReviewService`).
 
 Response format: `{ data }` for a single item, `{ data: [...], meta: { total, page, limit, totalPages } }` for a list, `{ error: { message, details? } }` for an error.
+
+## Swagger
+
+The docs are generated from the zod schemas that validate the requests, so the two can't drift apart. To try protected routes, call register or login, copy the `token`, click **Authorize** and paste it.
+
+`mountCrud` documents its own routes. `docs.notes` adds what it can't work out by itself: an explanation, or an error specific to the resource. Routes written by hand call `registry.registerPath` (see `auth.routes.ts`). A test fails if a route is missing from the docs.
 
 ## Permissions
 
