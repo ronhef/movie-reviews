@@ -25,12 +25,14 @@ npm run dev
 | `npm run test:unit`               | Unit tests only                                                    |
 | `npm run test:integration`        | Integration tests only                                             |
 | `npm run test:api`                | API tests only                                                     |
-| `npm run test:coverage`           | Coverage report                                                    |
+| `npm run test:coverage`           | All tests with a coverage report; fails below the minimum          |
 | `npm run typecheck`               | Type check                                                         |
 | `npm run lint` / `lint:fix`       | ESLint (typescript-eslint), optionally auto-fixing                 |
 | `npm run format` / `format:check` | Format with Prettier, or only check it                             |
 
-CI (GitHub Actions) runs lint, format check, typecheck, tests and build on every push and pull request.
+CI (GitHub Actions) runs lint, format check, typecheck, tests with minimum coverage, and build on every push and pull request.
+
+How to write a test, and which kind to pick: [tests/README.md](tests/README.md).
 
 ## Environment variables
 
