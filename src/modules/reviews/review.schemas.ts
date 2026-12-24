@@ -19,7 +19,13 @@ export const ReviewEntity = z
   .object({
     id: z.string().openapi({ example: idExample }),
     movie: z.string().openapi({ example: idExample }),
-    user: z.string().openapi({ example: idExample }),
+    user: z
+      .object({
+        id: z.string().openapi({ example: idExample }),
+        username: z.string().openapi({ example: 'moviefan' }),
+      })
+      .nullable()
+      .openapi({ description: 'Who wrote it, or null if that account no longer exists' }),
     rating: z.number().int().openapi({ example: 8 }),
     text: z.string().optional().openapi({ example: 'Mind-bending and stylish.' }),
     createdAt: timestamp(),

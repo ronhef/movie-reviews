@@ -1,8 +1,11 @@
 import { AppError } from '../../core/errors/AppError';
+import { rejectDuplicate } from '../../core/errors/duplicateKey';
 import { BaseService, type RequestContext } from '../../core/crud/BaseService';
 import type { MovieService } from '../movies/movie.service';
 import type { IReview } from './review.model';
 import type { ReviewRepository } from './review.repository';
+
+const DUPLICATE_MESSAGE = 'You have already reviewed this movie';
 
 export class ReviewService extends BaseService<IReview> {
   constructor(
@@ -15,10 +18,14 @@ export class ReviewService extends BaseService<IReview> {
   override async create(data: Record<string, unknown>, ctx: RequestContext = {}) {
     const movieId = String(ctx.scope?.movie);
     if (ctx.user && (await this.reviews.exists({ movie: movieId, user: ctx.user.id }))) {
-      throw AppError.conflict('You have already reviewed this movie');
+      throw AppError.conflict(DUPLICATE_MESSAGE);
     }
-    const review = await super.create(data, ctx);
-    await this.movies.recalculateStats(movieId);
+    const review = await rejectDuplicate(super.create(data, ctx), DUPLICATE_MESSAGE);
+    if (!(await this.movies.recalculateStats(movieId))) {
+      // The movie was deleted after the route checked that it exists
+      await this.reviews.deleteMany({ _id: review._id });
+      throw AppError.notFound('Movie not found');
+    }
     return review;
   }
 

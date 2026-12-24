@@ -144,8 +144,9 @@ Tested in `tests/api/permissions.api.test.ts`; the first row in `auth.api.test.t
 - **The same title and year can't be added twice** (ignoring case), so one film's reviews aren't split between copies. A duplicate returns 409. The year keeps remakes apart: "Dune" (1984) and "Dune" (2021) can both exist.
 - **Search uses a regex, not a MongoDB text index.** A text index matches only whole words, so `matr` would not find "The Matrix". The cost is that a search scans the whole collection, which is fine at this size but would need an index-based search for a very large one.
 - **Lists always sort by `_id` last**, so items with equal values (such as the same rating) never repeat or go missing between pages.
+- **Reviews include the writer's `id` and `username`**, so a client can show who wrote them. Email and role are never included.
 - **One review per user per movie** (checked in the service and enforced by a unique DB index). A duplicate returns 409.
-- **`avgRating` and `reviewsCount` are stored on the movie** and recalculated whenever a review is added, edited or deleted, so showing and sorting by rating is fast.
+- **`avgRating` and `reviewsCount` are stored on the movie** and recalculated whenever a review is added, edited or deleted, so showing and sorting by rating is fast. The average is rounded to one decimal. Reviews that arrive at the same moment are safe: each recalculation takes a numbered ticket before it reads the reviews, and only the newest one is saved.
 - **Deleting a movie deletes its reviews.**
 - **Deleting a user deletes their reviews** and updates the ratings of those movies. **Movies they added stay**, because they also hold other people's reviews; from then on only an admin can edit them.
 - **An admin can't remove their own admin role or delete their own account**, so the system isn't left without an admin. Changing or deleting users also checks in the database that the caller is still an admin.

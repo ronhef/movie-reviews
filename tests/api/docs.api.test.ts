@@ -106,6 +106,16 @@ describe.each(operations)('Docs of %s', (_name, op) => {
   });
 });
 
+it('documents 409 exactly on the routes that can refuse a duplicate', () => {
+  const documented = operations.filter(([, op]) => '409' in op.responses).map(([name]) => name);
+  expect(documented.sort()).toEqual([
+    'patch /movies/{id}',
+    'post /auth/register',
+    'post /movies',
+    'post /movies/{movieId}/reviews',
+  ]);
+});
+
 describe('Docs against the running API', () => {
   useTestDb();
 

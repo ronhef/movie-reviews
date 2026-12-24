@@ -20,7 +20,11 @@ describe('Reviews API', () => {
     expect((await review(movie.id, alice.token, { rating: 8, text: 'Great' })).status).toBe(201);
     const bobs = await review(movie.id, bob.token, { rating: 6 });
     expect(bobs.status).toBe(201);
-    expect(bobs.body.data).toMatchObject({ movie: movie.id, user: bob.user.id, rating: 6 });
+    expect(bobs.body.data).toMatchObject({
+      movie: movie.id,
+      user: { id: bob.user.id, username: bob.user.username },
+      rating: 6,
+    });
 
     let details = await request(app).get(`/api/movies/${movie.id}`);
     expect(details.body.data).toMatchObject({ avgRating: 7, reviewsCount: 2 });
@@ -63,7 +67,62 @@ describe('Reviews API', () => {
     const { token } = await createUser();
     const movie = await createMovie(app, token);
     await review(movie.id, token, { rating: 5 });
-    expect((await review(movie.id, token, { rating: 6 })).status).toBe(409);
+    const second = await review(movie.id, token, { rating: 6 });
+    expect(second.status).toBe(409);
+    expect(second.body.error.message).toBe('You have already reviewed this movie');
+  });
+
+  it('gives the same clear 409 when one user sends two reviews at once', async () => {
+    const { token } = await createUser();
+    const movie = await createMovie(app, token);
+    const results = await Promise.all(
+      [5, 6, 7].map((rating) => review(movie.id, token, { rating })),
+    );
+    expect(results.map((r) => r.status).sort()).toEqual([201, 409, 409]);
+    for (const res of results.filter((r) => r.status === 409)) {
+      expect(res.body.error.message).toBe('You have already reviewed this movie');
+    }
+    const { body } = await request(app).get(`/api/movies/${movie.id}`);
+    expect(body.data.reviewsCount).toBe(1);
+  });
+
+  it('keeps the rating right when many users review at the same moment', async () => {
+    const users = await Promise.all(Array.from({ length: 20 }, () => createUser()));
+    const movie = await createMovie(app, users[0].token);
+    const results = await Promise.all(
+      users.map(({ token }, i) => review(movie.id, token, { rating: i < 10 ? 4 : 9 })),
+    );
+    expect(results.every((r) => r.status === 201)).toBe(true);
+    const { body } = await request(app).get(`/api/movies/${movie.id}`);
+    expect(body.data).toMatchObject({ avgRating: 6.5, reviewsCount: 20 });
+  });
+
+  it('shows who wrote a review everywhere, and nothing private about them', async () => {
+    const { user, token } = await createUser();
+    const movie = await createMovie(app, token);
+    const created = await review(movie.id, token, { rating: 7 });
+    const url = `/api/reviews/${created.body.data.id}`;
+    const author = { id: user.id, username: user.username };
+
+    expect(created.body.data.user).toEqual(author);
+    expect((await request(app).get(url)).body.data.user).toEqual(author);
+    const updated = await request(app).patch(url).set(auth(token)).send({ rating: 8 });
+    expect(updated.body.data.user).toEqual(author);
+    for (const list of [`/api/movies/${movie.id}/reviews`, `/api/reviews?user=${user.id}`]) {
+      const { body } = await request(app).get(list);
+      expect(body.data).toHaveLength(1);
+      expect(body.data[0].user).toEqual(author);
+    }
+  });
+
+  it('filters reviews by a range of ratings', async () => {
+    const users = await Promise.all([createUser(), createUser(), createUser()]);
+    const movie = await createMovie(app, users[0].token);
+    for (const [i, rating] of [3, 6, 9].entries()) {
+      await review(movie.id, users[i].token, { rating });
+    }
+    const res = await request(app).get(`/api/movies/${movie.id}/reviews?minRating=5&sort=-rating`);
+    expect(res.body.data.map((r: { rating: number }) => r.rating)).toEqual([9, 6]);
   });
 
   it('validates the rating', async () => {
