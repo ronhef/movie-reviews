@@ -4,7 +4,8 @@ import { ReviewModel, type IReview } from './review.model';
 
 export class ReviewRepository extends BaseRepository<IReview> {
   constructor() {
-    super(ReviewModel);
+    // Only the public name: no email or role
+    super(ReviewModel, [{ path: 'user', select: 'username' }]);
   }
 
   async statsForMovie(movieId: string): Promise<{ avgRating: number; reviewsCount: number }> {

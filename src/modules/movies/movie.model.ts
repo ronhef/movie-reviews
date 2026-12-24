@@ -15,6 +15,8 @@ const movieSchema = new Schema(
     // Kept in sync by ReviewService whenever a review changes.
     avgRating: { type: Number, default: 0 },
     reviewsCount: { type: Number, default: 0 },
+    // Internal: orders rating updates that happen together. See MovieService.recalculateStats.
+    ratingTicket: { type: Number, select: false },
   },
   { timestamps: true, toJSON: toJSONOptions() },
 );

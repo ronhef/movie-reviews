@@ -1,44 +1,49 @@
 import { BaseRepository } from '../../core/crud/BaseRepository';
 import { BaseService, type RequestContext } from '../../core/crud/BaseService';
-import { AppError } from '../../core/errors/AppError';
+import { rejectDuplicate } from '../../core/errors/duplicateKey';
 import type { ReviewRepository } from '../reviews/review.repository';
 import { MovieModel, type IMovie } from './movie.model';
+
+const DUPLICATE_MESSAGE = 'A movie with this title and release year already exists';
 
 export class MovieRepository extends BaseRepository<IMovie> {
   constructor() {
     super(MovieModel);
   }
-}
 
-/**
- * Gives the unique index error a clear message. Relying on the index, rather than checking
- * first, also catches two identical requests that arrive together.
- */
-async function rejectDuplicate<R>(save: Promise<R>): Promise<R> {
-  try {
-    return await save;
-  } catch (err) {
-    if ((err as { code?: unknown }).code === 11000) {
-      throw AppError.conflict('A movie with this title and release year already exists');
-    }
-    throw err;
+  /** Takes the next rating ticket, or returns null if the movie doesn't exist. */
+  async takeRatingTicket(movieId: string): Promise<number | null> {
+    const movie = await this.model
+      .findByIdAndUpdate(movieId, { $inc: { ratingTicket: 1 } }, { returnDocument: 'after' })
+      .select('+ratingTicket')
+      .exec();
+    return movie?.ratingTicket ?? null;
+  }
+
+  /** Saves the rating, unless a newer ticket was taken in the meantime. */
+  async saveRating(
+    movieId: string,
+    ratingTicket: number,
+    stats: { avgRating: number; reviewsCount: number },
+  ): Promise<void> {
+    await this.model.updateOne({ _id: movieId, ratingTicket }, stats).exec();
   }
 }
 
 export class MovieService extends BaseService<IMovie> {
   constructor(
-    repo: MovieRepository,
+    private readonly movies: MovieRepository,
     private readonly reviews: ReviewRepository,
   ) {
-    super(repo, { resourceName: 'Movie', ownerField: 'createdBy' });
+    super(movies, { resourceName: 'Movie', ownerField: 'createdBy' });
   }
 
   override create(data: Record<string, unknown>, ctx: RequestContext = {}) {
-    return rejectDuplicate(super.create(data, ctx));
+    return rejectDuplicate(super.create(data, ctx), DUPLICATE_MESSAGE);
   }
 
   override update(id: string, data: Record<string, unknown>, ctx: RequestContext = {}) {
-    return rejectDuplicate(super.update(id, data, ctx));
+    return rejectDuplicate(super.update(id, data, ctx), DUPLICATE_MESSAGE);
   }
 
   /** Deleting a movie deletes its reviews too. */
@@ -48,9 +53,17 @@ export class MovieService extends BaseService<IMovie> {
     return movie;
   }
 
-  /** Recomputes avgRating / reviewsCount from the reviews collection. */
-  async recalculateStats(movieId: string): Promise<void> {
-    const { avgRating, reviewsCount } = await this.reviews.statsForMovie(movieId);
-    await this.repo.updateById(movieId, { avgRating, reviewsCount });
+  /**
+   * Recomputes avgRating / reviewsCount from the reviews collection. Call it after the review
+   * change is saved. Returns false if the movie doesn't exist.
+   *
+   * Changes that arrive together are safe: each takes a ticket before reading the reviews, and
+   * only the holder of the newest ticket saves. That one read last, so it saw every change.
+   */
+  async recalculateStats(movieId: string): Promise<boolean> {
+    const ticket = await this.movies.takeRatingTicket(movieId);
+    if (ticket === null) return false;
+    await this.movies.saveRating(movieId, ticket, await this.reviews.statsForMovie(movieId));
+    return true;
   }
 }
