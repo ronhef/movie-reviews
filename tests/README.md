@@ -44,7 +44,7 @@ it("does not let a user delete someone else's movie", async () => {
 
 - `createUser(role?)` inserts a user and returns `{ user, token }`. The role is `'user'` by default.
 - `auth(token)` builds the `Authorization` header.
-- `movieInput(overrides?)` returns a valid movie body.
+- `movieInput(overrides?)` returns a valid movie body with a unique title.
 - `createMovie(app, token, overrides?)` creates a movie through the API and returns it.
 
 ## Keeping tests independent

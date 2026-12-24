@@ -141,6 +141,7 @@ Tested in `tests/api/permissions.api.test.ts`; the first row in `auth.api.test.t
 - **`createdBy` is stored on the movie** and **`user` on the review**. Both come from the token, never from the request body.
 - **Updates use `PATCH` only, there is no `PUT`.** Clients send just the fields that change. A `PUT` replaces the whole item, so a forgotten field would be erased.
 - **The ownership check is part of the update or delete query.** An allowed change takes one database call, and only a failed one needs a second, to tell 404 from 403.
+- **The same title and year can't be added twice** (ignoring case), so one film's reviews aren't split between copies. A duplicate returns 409. The year keeps remakes apart: "Dune" (1984) and "Dune" (2021) can both exist.
 - **Search uses a regex, not a MongoDB text index.** A text index matches only whole words, so `matr` would not find "The Matrix". The cost is that a search scans the whole collection, which is fine at this size but would need an index-based search for a very large one.
 - **Lists always sort by `_id` last**, so items with equal values (such as the same rating) never repeat or go missing between pages.
 - **One review per user per movie** (checked in the service and enforced by a unique DB index). A duplicate returns 409.
