@@ -19,7 +19,14 @@ describe('Movies API', () => {
       const res = await request(app)
         .post('/api/movies')
         .set(auth(token))
-        .send(movieInput({ avgRating: 10, reviewsCount: 99, createdBy: new Types.ObjectId() }));
+        .send(
+          movieInput({
+            title: 'The Matrix',
+            avgRating: 10,
+            reviewsCount: 99,
+            createdBy: new Types.ObjectId(),
+          }),
+        );
       expect(res.status).toBe(201);
       expect(res.body.data).toMatchObject({
         title: 'The Matrix',
@@ -40,6 +47,47 @@ describe('Movies API', () => {
         .set(auth(token))
         .send(movieInput(overrides));
       expect(res.status).toBe(400);
+    });
+  });
+
+  describe('duplicates (same title and year)', () => {
+    const post = (token: string, overrides: object) =>
+      request(app)
+        .post('/api/movies')
+        .set(auth(token))
+        .send({ ...movieInput(), ...overrides });
+
+    it('rejects a second copy with 409, even from another user and in another case', async () => {
+      const first = await createUser();
+      const second = await createUser();
+      expect((await post(first.token, { title: 'Dune', releaseYear: 2021 })).status).toBe(201);
+
+      const res = await post(second.token, { title: ' dune ', releaseYear: 2021 });
+      expect(res.status).toBe(409);
+      expect(res.body.error.message).toBe(
+        'A movie with this title and release year already exists',
+      );
+      expect((await post(second.token, { title: 'Dune', releaseYear: 1984 })).status).toBe(201);
+    });
+
+    it('adds the movie only once when two requests arrive together', async () => {
+      const { token } = await createUser();
+      const results = await Promise.all([
+        post(token, { title: 'Dune', releaseYear: 2021 }),
+        post(token, { title: 'Dune', releaseYear: 2021 }),
+      ]);
+      expect(results.map((r) => r.status).sort()).toEqual([201, 409]);
+    });
+
+    it('rejects an update that would create a duplicate, but not saving the same title', async () => {
+      const { token } = await createUser();
+      await createMovie(app, token, { title: 'Dune', releaseYear: 2021 });
+      const other = await createMovie(app, token, { title: 'Dune', releaseYear: 1984 });
+      const patch = (body: object) =>
+        request(app).patch(`/api/movies/${other.id}`).set(auth(token)).send(body);
+
+      expect((await patch({ releaseYear: 2021 })).status).toBe(409);
+      expect((await patch({ title: 'DUNE' })).status).toBe(200);
     });
   });
 

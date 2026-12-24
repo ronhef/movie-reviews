@@ -19,5 +19,12 @@ const movieSchema = new Schema(
   { timestamps: true, toJSON: toJSONOptions() },
 );
 
+// One entry per film, so its reviews aren't split between copies. The year keeps remakes apart.
+// Collation strength 2 ignores upper/lower case but not accents.
+movieSchema.index(
+  { title: 1, releaseYear: 1 },
+  { unique: true, collation: { locale: 'en', strength: 2 } },
+);
+
 export type IMovie = InferSchemaType<typeof movieSchema>;
 export const MovieModel = model('Movie', movieSchema);

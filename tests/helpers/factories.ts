@@ -21,9 +21,10 @@ export async function createUser(role: Role = 'user') {
 
 export const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
 
+/** A valid movie body. The title is unique, because a repeated title and year is rejected. */
 export function movieInput(overrides: Record<string, unknown> = {}) {
   return {
-    title: 'The Matrix',
+    title: `Movie ${unique()}`,
     releaseYear: 1999,
     genres: ['Action', 'Sci-Fi'],
     director: 'The Wachowskis',
