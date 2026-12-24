@@ -2,6 +2,7 @@ import { AppError } from '../../core/errors/AppError';
 import { rejectDuplicate } from '../../core/errors/duplicateKey';
 import { BaseService, type RequestContext } from '../../core/crud/BaseService';
 import type { MovieService } from '../movies/movie.service';
+import type { UserRepository } from '../users/user.repository';
 import type { IReview } from './review.model';
 import type { ReviewRepository } from './review.repository';
 
@@ -11,8 +12,14 @@ export class ReviewService extends BaseService<IReview> {
   constructor(
     private readonly reviews: ReviewRepository,
     private readonly movies: MovieService,
+    users: UserRepository,
   ) {
-    super(reviews, { resourceName: 'Review', ownerField: 'user', immutableFields: ['movie'] });
+    super(reviews, {
+      resourceName: 'Review',
+      ownerField: 'user',
+      immutableFields: ['movie'],
+      ownerExists: (id) => users.exists({ _id: id }),
+    });
   }
 
   override async create(data: Record<string, unknown>, ctx: RequestContext = {}) {

@@ -30,18 +30,20 @@ export const authorize =
  * - 'public'        anyone
  * - 'authenticated' any logged-in user
  * - 'owner'         the user who created the resource, or an admin (checked in the service)
+ * - 'ownerOnly'     like 'owner', but an admin gets no special right
  * - Role[]          logged-in users with one of these roles
  */
-export type AccessPolicy = 'public' | 'authenticated' | 'owner' | readonly Role[];
+export type AccessPolicy = 'public' | 'authenticated' | 'owner' | 'ownerOnly' | readonly Role[];
 
 export function access(policy: AccessPolicy): RequestHandler[] {
   if (policy === 'public') return [];
   if (policy === 'authenticated') return [authenticate];
-  if (policy === 'owner') {
+  if (policy === 'owner' || policy === 'ownerOnly') {
     return [
       authenticate,
       (_req, res, next) => {
         res.locals.enforceOwnership = true;
+        res.locals.ownerOnly = policy === 'ownerOnly';
         next();
       },
     ];

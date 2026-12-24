@@ -49,6 +49,8 @@ export function registerReviewRoutes(api: Router, service: ReviewService, movies
   mountCrud(api, '/reviews', {
     service,
     actions: ['list', 'get', 'update', 'remove'],
+    // An admin may delete a review, but not rewrite what a user said under their name
+    access: { update: 'ownerOnly' },
     schemas,
     list: listConfig,
     docs,

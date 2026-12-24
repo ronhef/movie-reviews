@@ -11,7 +11,7 @@ export function createContainer() {
   const movieRepository = new MovieRepository();
   const reviewRepository = new ReviewRepository();
 
-  const movieService = new MovieService(movieRepository, reviewRepository);
+  const movieService = new MovieService(movieRepository, reviewRepository, userRepository);
 
   return {
     repositories: { users: userRepository, movies: movieRepository, reviews: reviewRepository },
@@ -19,7 +19,7 @@ export function createContainer() {
       auth: new AuthService(userRepository),
       users: new UserService(userRepository, reviewRepository, movieService),
       movies: movieService,
-      reviews: new ReviewService(reviewRepository, movieService),
+      reviews: new ReviewService(reviewRepository, movieService, userRepository),
     },
   };
 }

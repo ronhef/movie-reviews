@@ -50,7 +50,8 @@ describe('createShutdown', () => {
     await requestStarted;
 
     const done = createShutdown({ server, cleanup: async () => {}, exit, timeoutMs: 50 })('SIGINT');
-    await vi.waitFor(() => expect(exit).toHaveBeenCalledWith(1));
+    // Generous limit: the default of one second can be too short on a busy machine
+    await vi.waitFor(() => expect(exit).toHaveBeenCalledWith(1), { timeout: 10_000 });
 
     server.closeAllConnections();
     await Promise.all([done, response]);

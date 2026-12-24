@@ -39,6 +39,19 @@ describe('BaseService', () => {
     expect(repo.create).toHaveBeenCalledWith({ name: 'x', createdBy: 'owner-id' });
   });
 
+  it('create() refuses an owner who no longer exists', async () => {
+    const { repo } = setup();
+    const service = new BaseService(repo as unknown as BaseRepository<unknown>, {
+      resourceName: 'Thing',
+      ownerField: 'createdBy',
+      ownerExists: async (id) => id === owner.id,
+    });
+    await expect(service.create({}, { user: stranger })).rejects.toMatchObject({ statusCode: 401 });
+    expect(repo.create).not.toHaveBeenCalled();
+    await service.create({}, { user: owner });
+    expect(repo.create).toHaveBeenCalledOnce();
+  });
+
   it('create() and list() apply the parent scope', async () => {
     const { service, repo } = setup();
     await service.create({ name: 'x' }, { scope: { movie: 'm1' } });
@@ -85,6 +98,15 @@ describe('BaseService', () => {
       const ctx = { user: stranger, enforceOwnership: true };
       await expect(service.update(doc._id, {}, ctx)).rejects.toMatchObject({ statusCode: 403 });
       await expect(service.remove(doc._id, ctx)).rejects.toMatchObject({ statusCode: 403 });
+    });
+
+    it('treats an admin like anyone else when only the owner may change it', async () => {
+      const { service } = setup(doc);
+      const ctx = { enforceOwnership: true, ownerOnly: true };
+      await expect(service.update(doc._id, {}, { ...ctx, user: admin })).rejects.toMatchObject({
+        statusCode: 403,
+      });
+      await expect(service.update(doc._id, {}, { ...ctx, user: owner })).resolves.toBeDefined();
     });
 
     it('reports a missing document as 404, not 403', async () => {

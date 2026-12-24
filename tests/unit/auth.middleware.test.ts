@@ -101,6 +101,7 @@ describe('access: who gets through each policy', () => {
     ['public', 'public', 200, 200, 200],
     ['authenticated', 'authenticated', 401, 200, 200],
     ['owner (ownership itself is checked in the service)', 'owner', 401, 200, 200],
+    ['ownerOnly (same)', 'ownerOnly', 401, 200, 200],
     ['admin only', ['admin'], 401, 403, 200],
     ['several roles', ['user', 'admin'], 401, 200, 200],
   ])('%s', (_name, policy, anonymous, user, admin) => {
@@ -121,6 +122,10 @@ describe('access', () => {
   it("'owner' flags the request for the ownership check", () => {
     const r = res();
     access('owner')[1]({} as Request, r, vi.fn());
-    expect(r.locals.enforceOwnership).toBe(true);
+    expect(r.locals).toEqual({ enforceOwnership: true, ownerOnly: false });
+
+    const strict = res();
+    access('ownerOnly')[1]({} as Request, strict, vi.fn());
+    expect(strict.locals).toEqual({ enforceOwnership: true, ownerOnly: true });
   });
 });

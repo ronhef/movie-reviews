@@ -54,7 +54,7 @@ const rows: Row[] = [
     { anonymous: 401, user: 201, creator: 409, admin: 201 },
   ],
   ['patch', (i) => `/movies/${i.movie}`, { title: 'New' }, creatorOrAdmin(200)],
-  ['patch', (i) => `/reviews/${i.review}`, { rating: 3 }, creatorOrAdmin(200)],
+  ['patch', (i) => `/reviews/${i.review}`, { rating: 3 }, { ...creatorOrAdmin(200), admin: 403 }],
   ['delete', (i) => `/reviews/${i.review}`, undefined, creatorOrAdmin(204)],
   ['delete', (i) => `/movies/${i.movie}`, undefined, creatorOrAdmin(204)],
   ['get', () => '/users', undefined, adminOnly(200)],

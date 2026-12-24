@@ -81,7 +81,7 @@ mountCrud(api, '/movies', {
     sortable: ['title', 'releaseYear', 'avgRating'], // ?sort=-avgRating,title
   },
   actions: ['list', 'get', 'create', 'update', 'remove'], // default: all
-  access: { remove: ['admin'] }, // 'public' | 'authenticated' | 'owner' | Role[]
+  access: { remove: ['admin'] }, // 'public' | 'authenticated' | 'owner' | 'ownerOnly' | Role[]
   parent: { param: 'movieId', field: 'movie', name: 'Movie', exists }, // nested resource
   docs: { tag: 'Movies', resourceName: 'movie' },
 });
@@ -129,7 +129,9 @@ The docs are generated from the zod schemas that validate the requests, so the t
 | `GET /auth/me`                         | 401       | yes  | -       | yes   |
 | Read movies and reviews                | yes       | yes  | yes     | yes   |
 | Add a movie, review a movie            | 401       | yes  | -       | yes   |
-| Edit or delete a movie or a review     | 401       | 403  | yes     | yes   |
+| Edit or delete a movie                 | 401       | 403  | yes     | yes   |
+| Edit a review                          | 401       | 403  | yes     | 403   |
+| Delete a review                        | 401       | 403  | yes     | yes   |
 | List, view, edit or delete users       | 401       | 403  | -       | yes   |
 | Remove own admin role, delete own user | -         | -    | -       | 403   |
 
@@ -138,6 +140,7 @@ Tested in `tests/api/permissions.api.test.ts`; the first row in `auth.api.test.t
 ## Design decisions (details the assignment left open)
 
 - **Reading is public**, creating requires login, and only the creator or an admin can edit or delete.
+- **An admin can delete a review but not edit it**, because it would still appear under the user's name.
 - **`createdBy` is stored on the movie** and **`user` on the review**. Both come from the token, never from the request body.
 - **Updates use `PATCH` only, there is no `PUT`.** Clients send just the fields that change. A `PUT` replaces the whole item, so a forgotten field would be erased.
 - **The ownership check is part of the update or delete query.** An allowed change takes one database call, and only a failed one needs a second, to tell 404 from 403.
@@ -148,12 +151,12 @@ Tested in `tests/api/permissions.api.test.ts`; the first row in `auth.api.test.t
 - **One review per user per movie** (checked in the service and enforced by a unique DB index). A duplicate returns 409.
 - **`avgRating` and `reviewsCount` are stored on the movie** and recalculated whenever a review is added, edited or deleted, so showing and sorting by rating is fast. The average is rounded to one decimal. Reviews that arrive at the same moment are safe: each recalculation takes a numbered ticket before it reads the reviews, and only the newest one is saved.
 - **Deleting a movie deletes its reviews.**
-- **Deleting a user deletes their reviews** and updates the ratings of those movies. **Movies they added stay**, because they also hold other people's reviews; from then on only an admin can edit them.
+- **Deleting a user deletes their reviews** and updates the ratings of those movies. **Movies they added stay**, because they also hold other people's reviews; once the deleted user's token expires, only an admin can edit them.
 - **An admin can't remove their own admin role or delete their own account**, so the system isn't left without an admin. Changing or deleting users also checks in the database that the caller is still an admin.
 - **Ratings are integers from 1 to 10.** Review text is optional.
 - **Unknown body fields are ignored**, not rejected: they are dropped before the request reaches the service (so sending `role` on register or `createdBy` on a movie has no effect).
 - **Passwords are 8 characters to 72 bytes**, because bcrypt ignores anything after 72 bytes.
-- **A role is stored in the JWT**, so a role change takes effect at the user's next login. Likewise, a deleted user's token keeps working on routes that only need a login until it expires.
+- **A role is stored in the JWT**, so a role change takes effect at the user's next login. A deleted user's token can't add movies or reviews (401), but until it expires it can still edit or delete the movies they added.
 - **Registration always creates a `user`.** Only an admin can change a role (`PATCH /api/users/:id`). The first admin is created by `npm run seed`.
 
 ## Endpoints
