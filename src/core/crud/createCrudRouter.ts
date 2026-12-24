@@ -22,6 +22,12 @@ export interface ParentScope {
   exists: (id: string) => Promise<boolean>;
 }
 
+export interface ActionNote {
+  description?: string;
+  /** Example message per status code, e.g. { 409: 'You have already reviewed this movie' } */
+  errors?: Record<number, string>;
+}
+
 export interface CrudOptions<T> {
   service: BaseService<T>;
   schemas: {
@@ -38,7 +44,12 @@ export interface CrudOptions<T> {
   /** Access policy per action. Missing entries use DEFAULT_ACCESS. */
   access?: Partial<Record<CrudAction, AccessPolicy>>;
   parent?: ParentScope;
-  docs?: { tag: string; resourceName: string };
+  docs?: {
+    tag: string;
+    resourceName: string;
+    /** What Swagger can't work out by itself: extra explanation and resource-specific errors. */
+    notes?: Partial<Record<CrudAction, ActionNote>>;
+  };
 }
 
 export const DEFAULT_ACCESS: Record<CrudAction, AccessPolicy> = {

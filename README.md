@@ -12,7 +12,7 @@ npm run dev
 ```
 
 - API: http://localhost:3000/api
-- Swagger: http://localhost:3000/api-docs
+- Swagger: http://localhost:3000/api-docs (JSON: `/api-docs.json`)
 
 ## Scripts
 
@@ -98,6 +98,26 @@ mountCrud(api, '/movies', {
 
 Response format: `{ data }` for a single item, `{ data: [...], meta: { total, page, limit, totalPages } }` for a list, `{ error: { message, details? } }` for an error.
 
+## Swagger
+
+The docs are generated from the zod schemas that validate the requests, so the two can't drift apart. To try protected routes, call register or login, copy the `token`, click **Authorize** and paste it.
+
+`mountCrud` documents its own routes. `docs.notes` adds what it can't work out by itself: an explanation, or an error specific to the resource. Routes written by hand call `registry.registerPath` (see `auth.routes.ts`). A test fails if a route is missing from the docs.
+
+## Permissions
+
+| Endpoint                               | Anonymous | User | Creator | Admin |
+| -------------------------------------- | --------- | ---- | ------- | ----- |
+| Register, log in                       | yes       | yes  | -       | yes   |
+| `GET /auth/me`                         | 401       | yes  | -       | yes   |
+| Read movies and reviews                | yes       | yes  | yes     | yes   |
+| Add a movie, review a movie            | 401       | yes  | -       | yes   |
+| Edit or delete a movie or a review     | 401       | 403  | yes     | yes   |
+| List, view, edit or delete users       | 401       | 403  | -       | yes   |
+| Remove own admin role, delete own user | -         | -    | -       | 403   |
+
+Tested in `tests/api/permissions.api.test.ts`; the first row in `auth.api.test.ts` and the last in `users.api.test.ts`.
+
 ## Design decisions (details the assignment left open)
 
 - **Reading is public**, creating requires login, and only the creator or an admin can edit or delete.
@@ -105,10 +125,12 @@ Response format: `{ data }` for a single item, `{ data: [...], meta: { total, pa
 - **One review per user per movie** (checked in the service and enforced by a unique DB index). A duplicate returns 409.
 - **`avgRating` and `reviewsCount` are stored on the movie** and recalculated whenever a review is added, edited or deleted, so showing and sorting by rating is fast.
 - **Deleting a movie deletes its reviews.**
+- **Deleting a user deletes their reviews** and updates the ratings of those movies. **Movies they added stay**, because they also hold other people's reviews; from then on only an admin can edit them.
+- **An admin can't remove their own admin role or delete their own account**, so the system isn't left without an admin. Changing or deleting users also checks in the database that the caller is still an admin.
 - **Ratings are integers from 1 to 10.** Review text is optional.
 - **Unknown body fields are ignored**, not rejected: they are dropped before the request reaches the service (so sending `role` on register or `createdBy` on a movie has no effect).
 - **Passwords are 8 characters to 72 bytes**, because bcrypt ignores anything after 72 bytes.
-- **A role is stored in the JWT**, so a role change takes effect at the user's next login.
+- **A role is stored in the JWT**, so a role change takes effect at the user's next login. Likewise, a deleted user's token keeps working on routes that only need a login until it expires.
 - **Registration always creates a `user`.** Only an admin can change a role (`PATCH /api/users/:id`). The first admin is created by `npm run seed`.
 
 ## Endpoints

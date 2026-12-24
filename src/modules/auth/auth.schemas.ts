@@ -26,7 +26,12 @@ export const loginSchema = z
   .openapi('LoginInput');
 
 export const AuthResponse = z
-  .object({ data: z.object({ user: UserEntity, token: z.string() }) })
+  .object({
+    data: z.object({
+      user: UserEntity,
+      token: z.string().openapi({ example: 'eyJhbGciOiJIUzI1NiIsInR5cCI6...' }),
+    }),
+  })
   .openapi('AuthResponse');
 
 export type RegisterInput = z.infer<typeof registerSchema>;

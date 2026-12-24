@@ -20,6 +20,14 @@ export function registerMovieRoutes(api: Router, service: MovieService) {
       sortable: ['title', 'releaseYear', 'avgRating', 'reviewsCount', 'createdAt'],
       defaultSort: '-createdAt',
     },
-    docs: { tag: 'Movies', resourceName: 'movie' },
+    docs: {
+      tag: 'Movies',
+      resourceName: 'movie',
+      notes: {
+        create: { description: 'The logged-in user becomes the creator.' },
+        update: { description: 'Send only the fields to change.' },
+        remove: { description: 'Also deletes the reviews of the movie.' },
+      },
+    },
   });
 }
