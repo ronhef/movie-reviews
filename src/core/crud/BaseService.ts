@@ -11,6 +11,8 @@ export interface ServiceOptions {
   ownerField?: string;
   /** Fields that update() ignores, e.g. the parent reference. The owner field always is. */
   immutableFields?: string[];
+  /** Checked before create(): a deleted user's token stays valid until it expires. */
+  ownerExists?: (userId: string) => Promise<boolean>;
 }
 
 /** Per-request information the router passes to the service. */
@@ -18,8 +20,10 @@ export interface RequestContext {
   user?: AuthUser;
   /** Fixed filter from a parent route, e.g. { movie: '<movieId>' } on /movies/:movieId/reviews */
   scope?: Record<string, unknown>;
-  /** Set when the route's access policy is 'owner'. */
+  /** Set when the route's access policy is 'owner' or 'ownerOnly'. */
   enforceOwnership?: boolean;
+  /** Set when the policy is 'ownerOnly': admins are treated like anyone else. */
+  ownerOnly?: boolean;
 }
 
 /**
@@ -47,7 +51,12 @@ export class BaseService<T> {
     ctx: RequestContext = {},
   ): Promise<HydratedDocument<T>> {
     const payload: Record<string, unknown> = { ...data, ...ctx.scope };
-    if (this.options.ownerField && ctx.user) payload[this.options.ownerField] = ctx.user.id;
+    if (this.options.ownerField && ctx.user) {
+      if (this.options.ownerExists && !(await this.options.ownerExists(ctx.user.id))) {
+        throw AppError.unauthorized('User no longer exists');
+      }
+      payload[this.options.ownerField] = ctx.user.id;
+    }
     return this.repo.create(payload);
   }
 
@@ -69,15 +78,15 @@ export class BaseService<T> {
   }
 
   /**
-   * Matches the document only if the caller may change it. The owner-or-admin rule is part of
+   * Matches the document only if the caller may change it. The ownership rule is part of
    * the query, so a permitted change takes one database call and nothing can happen in between.
    */
   private modifiableBy(id: string, ctx: RequestContext): QueryFilter<T> {
     const filter: Record<string, unknown> = { _id: id, ...ctx.scope };
     if (ctx.enforceOwnership) {
       if (!ctx.user) throw AppError.unauthorized();
-      if (ctx.user.role !== 'admin') {
-        // Without an owner field there is no owner, so only an admin may change it.
+      if (ctx.ownerOnly || ctx.user.role !== 'admin') {
+        // Without an owner field there is no owner, so nobody passes as one.
         if (!this.options.ownerField) throw AppError.forbidden();
         filter[this.options.ownerField] = ctx.user.id;
       }

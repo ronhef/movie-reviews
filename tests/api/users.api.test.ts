@@ -3,7 +3,7 @@ import { createApp } from '../../src/app';
 import { ReviewModel } from '../../src/modules/reviews/review.model';
 import { UserModel } from '../../src/modules/users/user.model';
 import { useTestDb } from '../setup/db';
-import { auth, createMovie, createUser } from '../helpers/factories';
+import { auth, createMovie, createUser, movieInput } from '../helpers/factories';
 
 useTestDb();
 const app = createApp();
@@ -135,5 +135,24 @@ describe('Deleting a user', () => {
       reviewsCount: 1,
     });
     expect(await getMovie(onlyTheirs.id)).toMatchObject({ avgRating: 0, reviewsCount: 0 });
+  });
+
+  it('stops their token from adding movies or reviews', async () => {
+    const admin = await createUser('admin');
+    const deleted = await createUser();
+    const movie = await createMovie(app, admin.token);
+    expect((await deleteUser(deleted.user.id, admin.token)).status).toBe(204);
+
+    const newReview = await review(movie.id, deleted.token, 1);
+    const newMovie = await request(app)
+      .post('/api/movies')
+      .set(auth(deleted.token))
+      .send(movieInput());
+    for (const res of [newReview, newMovie]) {
+      expect(res.status).toBe(401);
+      expect(res.body.error.message).toBe('User no longer exists');
+    }
+    expect(await ReviewModel.countDocuments()).toBe(0);
+    expect((await request(app).get('/api/movies')).body.meta.total).toBe(1);
   });
 });

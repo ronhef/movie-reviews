@@ -2,6 +2,7 @@ import { BaseRepository } from '../../core/crud/BaseRepository';
 import { BaseService, type RequestContext } from '../../core/crud/BaseService';
 import { rejectDuplicate } from '../../core/errors/duplicateKey';
 import type { ReviewRepository } from '../reviews/review.repository';
+import type { UserRepository } from '../users/user.repository';
 import { MovieModel, type IMovie } from './movie.model';
 
 export const DUPLICATE_MESSAGE = 'A movie with this title and release year already exists';
@@ -34,8 +35,13 @@ export class MovieService extends BaseService<IMovie> {
   constructor(
     private readonly movies: MovieRepository,
     private readonly reviews: ReviewRepository,
+    users: UserRepository,
   ) {
-    super(movies, { resourceName: 'Movie', ownerField: 'createdBy' });
+    super(movies, {
+      resourceName: 'Movie',
+      ownerField: 'createdBy',
+      ownerExists: (id) => users.exists({ _id: id }),
+    });
   }
 
   override create(data: Record<string, unknown>, ctx: RequestContext = {}) {

@@ -138,17 +138,30 @@ describe('Reviews API', () => {
     expect((await review(new Types.ObjectId().toString(), token, { rating: 5 })).status).toBe(404);
   });
 
-  it("forbids editing someone else's review, but lets an admin delete it", async () => {
+  it('lets only the writer edit a review, while an admin can still delete it', async () => {
     const author = await createUser();
     const other = await createUser();
     const admin = await createUser('admin');
     const movie = await createMovie(app, author.token);
-    const { body } = await review(movie.id, author.token, { rating: 7 });
+    const { body } = await review(movie.id, author.token, { rating: 7, text: 'Mine' });
     const url = `/api/reviews/${body.data.id}`;
+    const edit = (path: string, token: string) =>
+      request(app).patch(path).set(auth(token)).send({ rating: 1, text: 'Changed' });
 
-    expect((await request(app).patch(url).set(auth(other.token)).send({ rating: 1 })).status).toBe(
-      403,
-    );
+    expect((await edit(url, other.token)).status).toBe(403);
+    expect((await edit(url, admin.token)).status).toBe(403);
+    expect((await request(app).get(url)).body.data).toMatchObject({ rating: 7, text: 'Mine' });
+
+    const own = await review(movie.id, admin.token, { rating: 5 });
+    expect((await edit(`/api/reviews/${own.body.data.id}`, admin.token)).status).toBe(200);
     expect((await request(app).delete(url).set(auth(admin.token))).status).toBe(204);
+  });
+
+  it('rejects an empty update', async () => {
+    const { token } = await createUser();
+    const movie = await createMovie(app, token);
+    const { body } = await review(movie.id, token, { rating: 7 });
+    const res = await request(app).patch(`/api/reviews/${body.data.id}`).set(auth(token)).send({});
+    expect(res.status).toBe(400);
   });
 });

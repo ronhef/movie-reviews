@@ -2,7 +2,7 @@ import { Types } from 'mongoose';
 import { createContainer } from '../../src/container';
 import { MovieModel } from '../../src/modules/movies/movie.model';
 import { ReviewModel } from '../../src/modules/reviews/review.model';
-import { movieInput } from '../helpers/factories';
+import { createUser, movieInput } from '../helpers/factories';
 import { useTestDb } from '../setup/db';
 
 useTestDb();
@@ -44,7 +44,7 @@ describe('Rating consistency', () => {
   });
 
   it('does not leave a review behind when its movie was deleted meanwhile', async () => {
-    const user = { id: new Types.ObjectId().toString(), role: 'user' as const };
+    const user = { id: (await createUser()).user.id as string, role: 'user' as const };
     const deletedMovie = new Types.ObjectId().toString();
 
     await expect(

@@ -14,6 +14,7 @@ export class CrudController<T> {
       user: req.user,
       scope: res.locals.scope,
       enforceOwnership: res.locals.enforceOwnership === true,
+      ownerOnly: res.locals.ownerOnly === true,
     };
   }
 

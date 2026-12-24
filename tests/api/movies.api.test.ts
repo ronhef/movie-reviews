@@ -50,6 +50,15 @@ describe('Movies API', () => {
     });
   });
 
+  it('accepts a release year up to five years ahead, and no further', async () => {
+    const { token } = await createUser();
+    const post = (releaseYear: number) =>
+      request(app).post('/api/movies').set(auth(token)).send(movieInput({ releaseYear }));
+    const limit = new Date().getFullYear() + 5;
+    expect((await post(limit)).status).toBe(201);
+    expect((await post(limit + 1)).status).toBe(400);
+  });
+
   describe('duplicates (same title and year)', () => {
     const post = (token: string, overrides: object) =>
       request(app)
@@ -161,6 +170,30 @@ describe('Movies API', () => {
 
     it('searches by text', async () => {
       expect(titles(await request(app).get('/api/movies?search=nolan'))).toEqual(['Inception']);
+    });
+
+    it('searches by the name of an actor', async () => {
+      const { token } = await createUser();
+      await createMovie(app, token, { title: 'Alien', actors: ['Sigourney Weaver'] });
+      expect(titles(await request(app).get('/api/movies?search=weaver'))).toEqual(['Alien']);
+    });
+
+    it('lists the newest first by default, and at most 100 per page', async () => {
+      await MovieModel.deleteMany({});
+      const { user } = await createUser();
+      const added = (title: string, createdAt: string) => ({
+        ...movieInput({ title }),
+        createdBy: user.id,
+        createdAt: new Date(createdAt),
+      });
+      await MovieModel.create([
+        added('Middle', '2026-01-02'),
+        added('Newest', '2026-01-03'),
+        added('Oldest', '2026-01-01'),
+      ]);
+      const res = await request(app).get('/api/movies?limit=500');
+      expect(titles(res)).toEqual(['Newest', 'Middle', 'Oldest']);
+      expect(res.body.meta.limit).toBe(100);
     });
 
     it('filters by genre (case-insensitive) and year', async () => {

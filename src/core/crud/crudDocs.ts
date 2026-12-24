@@ -67,6 +67,7 @@ function accessNote(policy: AccessPolicy): string {
   if (policy === 'public') return 'No login needed.';
   if (policy === 'authenticated') return 'Requires login.';
   if (policy === 'owner') return 'Only the creator or an admin.';
+  if (policy === 'ownerOnly') return 'Only the creator.';
   return `Only for: ${policy.join(', ')}.`;
 }
 
