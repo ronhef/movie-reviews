@@ -95,6 +95,18 @@ mountCrud(api, '/movies', {
 | update | `PATCH /:id`  | owner (or admin) |
 | remove | `DELETE /:id` | owner (or admin) |
 
+Every list accepts these query parameters, and Swagger shows the exact fields for each one:
+
+| Parameter          | Example                                    | Notes                                                                |
+| ------------------ | ------------------------------------------ | -------------------------------------------------------------------- |
+| `page`, `limit`    | `?page=2&limit=10`                         | Default 1 and 20; `limit` is capped at 100                           |
+| `search`           | `?search=matr`                             | Case-insensitive, matches part of a word in any searchable field     |
+| a filterable field | `?genres=drama`                            | Exact match, ignoring case; repeat it to match any of several values |
+| `min…` / `max…`    | `?minReleaseYear=1990&maxReleaseYear=2000` | Inclusive range, for number fields                                   |
+| `sort`             | `?sort=-avgRating,title`                   | `-` means descending; only the sortable fields                       |
+
+Unknown parameters are ignored, and invalid values return 400.
+
 An action that is not listed in `actions` has no route, so calling it returns 404.
 
 **Adding a resource:** a model, zod schemas, `new BaseService(repo, { resourceName, ownerField })` and a `mountCrud` call.
@@ -129,6 +141,8 @@ Tested in `tests/api/permissions.api.test.ts`; the first row in `auth.api.test.t
 - **`createdBy` is stored on the movie** and **`user` on the review**. Both come from the token, never from the request body.
 - **Updates use `PATCH` only, there is no `PUT`.** Clients send just the fields that change. A `PUT` replaces the whole item, so a forgotten field would be erased.
 - **The ownership check is part of the update or delete query.** An allowed change takes one database call, and only a failed one needs a second, to tell 404 from 403.
+- **Search uses a regex, not a MongoDB text index.** A text index matches only whole words, so `matr` would not find "The Matrix". The cost is that a search scans the whole collection, which is fine at this size but would need an index-based search for a very large one.
+- **Lists always sort by `_id` last**, so items with equal values (such as the same rating) never repeat or go missing between pages.
 - **One review per user per movie** (checked in the service and enforced by a unique DB index). A duplicate returns 409.
 - **`avgRating` and `reviewsCount` are stored on the movie** and recalculated whenever a review is added, edited or deleted, so showing and sorting by rating is fast.
 - **Deleting a movie deletes its reviews.**

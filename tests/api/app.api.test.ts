@@ -60,6 +60,25 @@ describe('App', () => {
   });
 });
 
+describe('List parameters in the OpenAPI spec', () => {
+  it('documents paging, search, sort, filters and ranges', async () => {
+    const { body } = await request(app).get('/api-docs.json');
+    const names = body.paths['/movies'].get.parameters.map((p: { name: string }) => p.name);
+    expect(names).toEqual(
+      expect.arrayContaining([
+        'page',
+        'limit',
+        'search',
+        'sort',
+        'genres',
+        'releaseYear',
+        'minReleaseYear',
+        'maxReleaseYear',
+      ]),
+    );
+  });
+});
+
 describe('Auth rate limit', () => {
   // Bad input is rejected with 400 before the database is touched, so no DB is needed.
   const login = (app: ReturnType<typeof createApp>) =>

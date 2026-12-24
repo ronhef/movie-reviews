@@ -18,7 +18,8 @@ export class BaseRepository<T> {
     const [items, total] = await Promise.all([
       this.model
         .find(filter)
-        .sort(query.sort)
+        // _id breaks ties: otherwise items with equal values could repeat or vanish between pages
+        .sort({ ...query.sort, _id: 1 })
         .skip((query.page - 1) * query.limit)
         .limit(query.limit)
         .exec(),

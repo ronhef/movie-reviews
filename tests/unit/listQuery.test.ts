@@ -19,7 +19,7 @@ describe('parseListQuery', () => {
     expect(q.limit).toBe(50);
   });
 
-  it.each([['0'], ['-1'], ['abc'], ['1.5']])('rejects page=%s', (page) => {
+  it.each([['0'], ['-1'], ['abc'], ['1.5'], ['1e300']])('rejects page=%s', (page) => {
     expect(() => parseListQuery({ page }, config)).toThrow(AppError);
   });
 
@@ -34,9 +34,58 @@ describe('parseListQuery', () => {
     expect(() => parseListQuery({ year: 'abc' }, config)).toThrow('"year" must be a number');
   });
 
+  describe('ranges on number filters', () => {
+    it('accepts either limit or both, inclusive', () => {
+      expect(parseListQuery({ minYear: '1990' }, config).filter).toEqual({ year: { $gte: 1990 } });
+      expect(parseListQuery({ maxYear: '2000' }, config).filter).toEqual({ year: { $lte: 2000 } });
+      expect(parseListQuery({ minYear: '1990', maxYear: '2000' }, config).filter).toEqual({
+        year: { $gte: 1990, $lte: 2000 },
+      });
+    });
+
+    it('combines with an exact filter', () => {
+      const { filter } = parseListQuery({ year: ['1985', '1999'], minYear: '1990' }, config);
+      expect(filter).toEqual({ year: { $in: [1985, 1999], $gte: 1990 } });
+    });
+
+    it('rejects a non-number, a repeated limit and min above max', () => {
+      expect(() => parseListQuery({ minYear: 'abc' }, config)).toThrow(
+        '"minYear" must be a number',
+      );
+      expect(() => parseListQuery({ minYear: ['1', '2'] }, config)).toThrow('must appear once');
+      expect(() => parseListQuery({ minYear: '2000', maxYear: '1990' }, config)).toThrow(
+        '"minYear" must not be greater than "maxYear"',
+      );
+    });
+
+    it('exists only for number filters', () => {
+      expect(parseListQuery({ minGenre: 'a' }, config).filter).toEqual({});
+    });
+  });
+
+  it('converts boolean filters', () => {
+    const cfg = { filterable: { active: 'boolean' as const } };
+    expect(parseListQuery({ active: 'true' }, cfg).filter).toEqual({ active: true });
+    expect(parseListQuery({ active: 'false' }, cfg).filter).toEqual({ active: false });
+    expect(() => parseListQuery({ active: 'yes' }, cfg)).toThrow('must be true or false');
+  });
+
+  it('checks objectId filters', () => {
+    const cfg = { filterable: { user: 'objectId' as const } };
+    const id = '665f1c2e8b3f4a0012345678';
+    expect(parseListQuery({ user: id }, cfg).filter).toEqual({ user: id });
+    expect(() => parseListQuery({ user: 'nope' }, cfg)).toThrow('must be a valid id');
+  });
+
   it('turns a repeated parameter into $in', () => {
     const { filter } = parseListQuery({ year: ['1999', '2010'] }, config);
     expect(filter.year).toEqual({ $in: [1999, 2010] });
+  });
+
+  it('treats regex characters in a string filter as plain text', () => {
+    expect((parseListQuery({ genre: '.*' }, config).filter.genre as RegExp).test('Drama')).toBe(
+      false,
+    );
   });
 
   it('ignores parameters that are not declared', () => {
