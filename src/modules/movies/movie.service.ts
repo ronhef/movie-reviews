@@ -4,7 +4,7 @@ import { rejectDuplicate } from '../../core/errors/duplicateKey';
 import type { ReviewRepository } from '../reviews/review.repository';
 import { MovieModel, type IMovie } from './movie.model';
 
-const DUPLICATE_MESSAGE = 'A movie with this title and release year already exists';
+export const DUPLICATE_MESSAGE = 'A movie with this title and release year already exists';
 
 export class MovieRepository extends BaseRepository<IMovie> {
   constructor() {

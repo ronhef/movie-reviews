@@ -8,6 +8,11 @@ export class ReviewRepository extends BaseRepository<IReview> {
     super(ReviewModel, [{ path: 'user', select: 'username' }]);
   }
 
+  async movieIdsReviewedBy(userId: string): Promise<string[]> {
+    const ids = await this.model.distinct('movie', { user: userId }).exec();
+    return ids.map(String);
+  }
+
   async statsForMovie(movieId: string): Promise<{ avgRating: number; reviewsCount: number }> {
     const [stats] = await this.model.aggregate<{ avg: number; count: number }>([
       { $match: { movie: new Types.ObjectId(movieId) } },

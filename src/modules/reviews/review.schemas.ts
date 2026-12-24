@@ -1,4 +1,4 @@
-import { z } from '../../core/docs/openapi';
+import { idExample, timestamp, z } from '../../core/docs/openapi';
 import { MAX_RATING, MIN_RATING } from './review.model';
 
 export const createReviewSchema = z
@@ -17,15 +17,18 @@ export const updateReviewSchema = createReviewSchema
 
 export const ReviewEntity = z
   .object({
-    id: z.string(),
-    movie: z.string(),
+    id: z.string().openapi({ example: idExample }),
+    movie: z.string().openapi({ example: idExample }),
     user: z
-      .object({ id: z.string(), username: z.string().openapi({ example: 'moviefan' }) })
+      .object({
+        id: z.string().openapi({ example: idExample }),
+        username: z.string().openapi({ example: 'moviefan' }),
+      })
       .nullable()
       .openapi({ description: 'Who wrote it, or null if that account no longer exists' }),
-    rating: z.number(),
-    text: z.string().optional(),
-    createdAt: z.string(),
-    updatedAt: z.string(),
+    rating: z.number().int().openapi({ example: 8 }),
+    text: z.string().optional().openapi({ example: 'Mind-bending and stylish.' }),
+    createdAt: timestamp(),
+    updatedAt: timestamp(),
   })
   .openapi('Review');

@@ -1,6 +1,13 @@
 import type { Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
-import { access, authenticate, authorize } from '../../src/core/middlewares/auth';
+import {
+  access,
+  authenticate,
+  authorize,
+  type AccessPolicy,
+} from '../../src/core/middlewares/auth';
+import type { AppError } from '../../src/core/errors/AppError';
+import type { Role } from '../../src/core/auth/types';
 import { signToken } from '../../src/core/auth/jwt';
 
 const reqWith = (authorization?: string) => ({ headers: { authorization } }) as unknown as Request;
@@ -63,6 +70,43 @@ describe('authorize', () => {
     expect(() =>
       authorize('admin')({ user: { id: 'u', role: 'user' } } as Request, res(), vi.fn()),
     ).toThrow(expect.objectContaining({ statusCode: 403 }));
+  });
+
+  it('answers 401 when nobody is logged in', () => {
+    expect(() => authorize('admin')({} as Request, res(), vi.fn())).toThrow(
+      expect.objectContaining({ statusCode: 401 }),
+    );
+  });
+});
+
+describe('access: who gets through each policy', () => {
+  /** Runs the whole chain and returns the status it ends with (200 = reached the handler). */
+  function run(policy: AccessPolicy, role?: Role): number {
+    const req = reqWith(role && `Bearer ${signToken({ id: 'u1', role })}`);
+    const response = res();
+    try {
+      for (const middleware of access(policy)) {
+        const next = vi.fn();
+        middleware(req, response, next);
+        if (next.mock.calls.length !== 1) return 0;
+      }
+      return 200;
+    } catch (err) {
+      return (err as AppError).statusCode;
+    }
+  }
+
+  it.each<[string, AccessPolicy, number, number, number]>([
+    // name, policy, anonymous, user, admin
+    ['public', 'public', 200, 200, 200],
+    ['authenticated', 'authenticated', 401, 200, 200],
+    ['owner (ownership itself is checked in the service)', 'owner', 401, 200, 200],
+    ['admin only', ['admin'], 401, 403, 200],
+    ['several roles', ['user', 'admin'], 401, 200, 200],
+  ])('%s', (_name, policy, anonymous, user, admin) => {
+    expect(run(policy)).toBe(anonymous);
+    expect(run(policy, 'user')).toBe(user);
+    expect(run(policy, 'admin')).toBe(admin);
   });
 });
 

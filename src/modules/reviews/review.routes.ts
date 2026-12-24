@@ -14,14 +14,28 @@ const listConfig: ListQueryConfig = {
 
 export function registerReviewRoutes(api: Router, service: ReviewService, movies: MovieRepository) {
   const schemas = { create: createReviewSchema, update: updateReviewSchema, entity: ReviewEntity };
-  const docs = { tag: 'Reviews', resourceName: 'review' };
+  const docs = {
+    tag: 'Reviews',
+    resourceName: 'review',
+    notes: {
+      create: {
+        description: 'Updates the average rating of the movie. One review per user per movie.',
+        errors: { 409: 'You have already reviewed this movie' },
+      },
+      update: {
+        description: 'Send only the fields to change. Updates the average rating of the movie.',
+      },
+      remove: { description: 'Updates the average rating of the movie.' },
+    },
+  };
 
   // Reviews of one movie: GET / POST /movies/:movieId/reviews
   mountCrud(api, '/movies/:movieId/reviews', {
     service,
     actions: ['list', 'create'],
     schemas,
-    list: listConfig,
+    // The movie comes from the path here, so it isn't a filter
+    list: { ...listConfig, filterable: { user: 'objectId', rating: 'number' } },
     parent: {
       param: 'movieId',
       field: 'movie',

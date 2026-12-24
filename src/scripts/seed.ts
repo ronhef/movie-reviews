@@ -1,10 +1,11 @@
 /**
- * Fills the database with an admin, a regular user and a few movies.
+ * Fills the database with an admin, a regular user, a few movies and reviews.
  * Run: npm run seed   (WARNING: clears the users, movies and reviews collections)
  */
 import bcrypt from 'bcryptjs';
 import { env } from '../config/env';
 import { connectDB, disconnectDB } from '../config/db';
+import { createContainer } from '../container';
 import { MovieModel } from '../modules/movies/movie.model';
 import { ReviewModel } from '../modules/reviews/review.model';
 import { UserModel } from '../modules/users/user.model';
@@ -18,12 +19,12 @@ async function seed() {
   ]);
 
   const passwordHash = await bcrypt.hash('password123', 10);
-  const [admin] = await UserModel.create([
+  const [admin, user] = await UserModel.create([
     { username: 'admin', email: 'admin@example.com', passwordHash, role: 'admin' },
     { username: 'user', email: 'user@example.com', passwordHash, role: 'user' },
   ]);
 
-  await MovieModel.create([
+  const [matrix, inception] = await MovieModel.create([
     {
       title: 'The Matrix',
       releaseYear: 1999,
@@ -48,6 +49,14 @@ async function seed() {
       createdBy: admin._id,
     },
   ]);
+
+  await ReviewModel.create([
+    { movie: matrix._id, user: admin._id, rating: 9, text: 'A classic.' },
+    { movie: matrix._id, user: user._id, rating: 8, text: 'Mind-bending and stylish.' },
+    { movie: inception._id, user: user._id, rating: 7 },
+  ]);
+  const { movies } = createContainer().services;
+  await Promise.all([matrix, inception].map((movie) => movies.recalculateStats(movie.id)));
 
   console.log(
     'Seeded. Log in as admin@example.com / user@example.com with password "password123".',
