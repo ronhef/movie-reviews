@@ -6,6 +6,8 @@ import type { UserRepository } from '../users/user.repository';
 import type { LoginInput, RegisterInput } from './auth.schemas';
 
 const SALT_ROUNDS = 10;
+/** Compared against when the email is unknown, so both cases take the same time. */
+const DUMMY_HASH = bcrypt.hashSync('no-such-user', SALT_ROUNDS);
 
 export class AuthService {
   constructor(private readonly users: UserRepository) {}
@@ -29,8 +31,9 @@ export class AuthService {
 
   async login(input: LoginInput) {
     const user = await this.users.findByEmailWithPassword(input.email);
-    // Same message for "no such user" and "wrong password", so emails can't be probed.
-    if (!user || !(await bcrypt.compare(input.password, user.passwordHash))) {
+    // Same message and same work for "no such user" and "wrong password", so emails can't be probed.
+    const matches = await bcrypt.compare(input.password, user?.passwordHash ?? DUMMY_HASH);
+    if (!user || !matches) {
       throw AppError.unauthorized('Invalid email or password');
     }
     return { user, token: this.tokenFor(user) };
@@ -38,7 +41,8 @@ export class AuthService {
 
   async me(userId: string) {
     const user = await this.users.findById(userId);
-    if (!user) throw AppError.notFound('User not found');
+    // The token is valid but its user was deleted
+    if (!user) throw AppError.unauthorized('User no longer exists');
     return user;
   }
 }

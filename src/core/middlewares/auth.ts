@@ -5,10 +5,11 @@ import type { Role } from '../auth/types';
 
 /** Requires a valid "Authorization: Bearer <token>" header and sets req.user. */
 export const authenticate: RequestHandler = (req, _res, next) => {
-  const header = req.headers.authorization;
-  if (!header?.startsWith('Bearer ')) throw AppError.unauthorized('Missing bearer token');
+  // The scheme name is case-insensitive (RFC 7235)
+  const token = req.headers.authorization?.match(/^Bearer +(\S+)$/i)?.[1];
+  if (!token) throw AppError.unauthorized('Missing bearer token');
   try {
-    req.user = verifyToken(header.slice('Bearer '.length));
+    req.user = verifyToken(token);
   } catch {
     throw AppError.unauthorized('Invalid or expired token');
   }

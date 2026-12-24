@@ -6,8 +6,7 @@ A REST API for movies, reviews and ratings, built with Node.js, Express 5, TypeS
 
 ```bash
 npm install
-cp .env.example .env          # then set JWT_SECRET
-docker compose up -d          # local MongoDB (or put an Atlas MONGO_URI in .env)
+cp .env.example .env          # then set MONGO_URI (MongoDB Atlas) and JWT_SECRET
 npm run seed                  # optional: admin@example.com / user@example.com, password "password123"
 npm run dev
 ```
@@ -17,16 +16,32 @@ npm run dev
 
 ## Scripts
 
-| Command                    | What it does                                      |
-| -------------------------- | ------------------------------------------------- |
-| `npm run dev`              | Dev server with reload on change                  |
-| `npm run build` / `start`  | Compile to `dist` and run it                      |
-| `npm test`                 | All tests (in-memory MongoDB, nothing to install) |
-| `npm run test:unit`        | Unit tests only                                   |
-| `npm run test:integration` | Integration tests only                            |
-| `npm run test:api`         | API tests only                                    |
-| `npm run test:coverage`    | Coverage report                                   |
-| `npm run typecheck`        | Type check                                        |
+| Command                           | What it does                                                       |
+| --------------------------------- | ------------------------------------------------------------------ |
+| `npm run dev`                     | Dev server with reload on change                                   |
+| `npm run build` / `start`         | Compile to `dist` and run it                                       |
+| `npm test`                        | All tests (in-memory MongoDB, nothing to install)                  |
+| `npm run test:atlas`              | All tests on the Atlas cluster from `.env`, in temporary databases |
+| `npm run test:unit`               | Unit tests only                                                    |
+| `npm run test:integration`        | Integration tests only                                             |
+| `npm run test:api`                | API tests only                                                     |
+| `npm run test:coverage`           | Coverage report                                                    |
+| `npm run typecheck`               | Type check                                                         |
+| `npm run lint` / `lint:fix`       | ESLint (typescript-eslint), optionally auto-fixing                 |
+| `npm run format` / `format:check` | Format with Prettier, or only check it                             |
+
+CI (GitHub Actions) runs lint, format check, typecheck, tests and build on every push and pull request.
+
+## Environment variables
+
+| Variable                    | Default    | Notes                                                                           |
+| --------------------------- | ---------- | ------------------------------------------------------------------------------- |
+| `MONGO_URI`                 | (required) | The server refuses to start without it                                          |
+| `JWT_SECRET`                | (required) | The server refuses to start without it                                          |
+| `JWT_EXPIRES_IN`            | `1d`       | Token lifetime                                                                  |
+| `PORT`                      | `3000`     |                                                                                 |
+| `AUTH_RATE_LIMIT_MAX`       | `20`       | Requests per window to `/auth/login` and `/auth/register`, per IP; over it, 429 |
+| `AUTH_RATE_LIMIT_WINDOW_MS` | `900000`   | Rate limit window (15 minutes)                                                  |
 
 ## Project structure
 
@@ -91,6 +106,9 @@ Response format: `{ data }` for a single item, `{ data: [...], meta: { total, pa
 - **`avgRating` and `reviewsCount` are stored on the movie** and recalculated whenever a review is added, edited or deleted, so showing and sorting by rating is fast.
 - **Deleting a movie deletes its reviews.**
 - **Ratings are integers from 1 to 10.** Review text is optional.
+- **Unknown body fields are ignored**, not rejected: they are dropped before the request reaches the service (so sending `role` on register or `createdBy` on a movie has no effect).
+- **Passwords are 8 characters to 72 bytes**, because bcrypt ignores anything after 72 bytes.
+- **A role is stored in the JWT**, so a role change takes effect at the user's next login.
 - **Registration always creates a `user`.** Only an admin can change a role (`PATCH /api/users/:id`). The first admin is created by `npm run seed`.
 
 ## Endpoints

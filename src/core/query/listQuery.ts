@@ -89,6 +89,11 @@ function parseSort(spec: string, allowed: string[]): Record<string, 1 | -1> {
  * accepting only what the resource's config allows. Unknown parameters are ignored.
  */
 export function parseListQuery(raw: RawQuery, config: ListQueryConfig = {}): ListQuery {
+  // MongoDB refuses a regex that contains a null byte
+  for (const [key, value] of Object.entries(raw)) {
+    if (String(value).includes('\0')) throw AppError.badRequest(`"${key}" is invalid`);
+  }
+
   const maxLimit = config.maxLimit ?? 100;
   const page = positiveInt(raw, 'page', 1);
   const limit = Math.min(positiveInt(raw, 'limit', config.defaultLimit ?? 20), maxLimit);

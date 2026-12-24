@@ -18,4 +18,7 @@ export const updateUserSchema = z
     username: z.string().trim().min(2).max(50).optional(),
     role: z.enum(ROLES).optional(),
   })
+  .refine((data) => Object.keys(data).length > 0, {
+    message: 'Provide at least one field to update',
+  })
   .openapi('UpdateUser');

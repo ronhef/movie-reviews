@@ -2,13 +2,20 @@ import cors from 'cors';
 import express from 'express';
 import helmet from 'helmet';
 import swaggerUi from 'swagger-ui-express';
+import { env } from './config/env';
 import { createContainer } from './container';
 import { generateOpenApiDocument } from './core/docs/openapi';
 import { errorHandler, notFoundHandler } from './core/middlewares/errorHandler';
+import { createRateLimiter, type RateLimitOptions } from './core/middlewares/rateLimit';
 import { createApiRouter } from './routes';
 
+export interface AppOptions {
+  /** Limit for the login and register routes. Defaults to the AUTH_RATE_LIMIT_* env vars. */
+  authRateLimit?: RateLimitOptions;
+}
+
 /** Builds the Express app without listening, so tests can use it with supertest. */
-export function createApp() {
+export function createApp(options: AppOptions = {}) {
   const app = express();
 
   app.use(helmet());
@@ -18,6 +25,15 @@ export function createApp() {
   app.get('/health', (_req, res) => {
     res.json({ status: 'ok' });
   });
+
+  // Brute-force protection for the routes that accept passwords.
+  const authLimiter = createRateLimiter(
+    options.authRateLimit ?? {
+      windowMs: env.AUTH_RATE_LIMIT_WINDOW_MS,
+      max: env.AUTH_RATE_LIMIT_MAX,
+    },
+  );
+  app.use(['/api/auth/login', '/api/auth/register'], authLimiter);
 
   app.use('/api', createApiRouter(createContainer()));
 

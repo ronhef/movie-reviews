@@ -33,6 +33,7 @@ const errorDescriptions: Record<number, string> = {
   403: 'Not allowed',
   404: 'Not found',
   409: 'Conflict (duplicate)',
+  429: 'Too many requests',
 };
 
 /** Builds the `responses` entries for a list of error status codes. */
