@@ -24,6 +24,9 @@ export class ReviewService extends BaseService<IReview> {
 
   override async create(data: Record<string, unknown>, ctx: RequestContext = {}) {
     const movieId = String(ctx.scope?.movie);
+    if (await this.movies.isUnreleased(movieId)) {
+      throw AppError.conflict('This movie has not been released yet');
+    }
     if (ctx.user && (await this.reviews.exists({ movie: movieId, user: ctx.user.id }))) {
       throw AppError.conflict(DUPLICATE_MESSAGE);
     }

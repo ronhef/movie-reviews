@@ -10,6 +10,7 @@ const app = createApp();
 
 const patchUser = (id: string, token: string, body: object) =>
   request(app).patch(`/api/users/${id}`).set(auth(token)).send(body);
+const deleteSelf = (token: string) => request(app).delete('/api/auth/me').set(auth(token));
 const deleteUser = (id: string, token: string) =>
   request(app).delete(`/api/users/${id}`).set(auth(token));
 const review = (movieId: string, token: string, rating: number) =>
@@ -113,29 +114,36 @@ describe('Keeping an admin in the system', () => {
 });
 
 describe('Deleting a user', () => {
-  it('deletes their reviews, updates the ratings and keeps their movies', async () => {
-    const admin = await createUser('admin');
-    const leaving = await createUser();
-    const staying = await createUser();
-    const shared = await createMovie(app, leaving.token, { title: 'Shared' });
-    const onlyTheirs = await createMovie(app, staying.token, { title: 'Only theirs' });
-    await review(shared.id, leaving.token, 2);
-    await review(shared.id, staying.token, 8);
-    await review(onlyTheirs.id, leaving.token, 5);
-    expect(await getMovie(shared.id)).toMatchObject({ avgRating: 5, reviewsCount: 2 });
+  it.each(['an admin', 'the user'])(
+    'by %s: reviews go, ratings update, movies stay',
+    async (by) => {
+      const admin = await createUser('admin');
+      const leaving = await createUser();
+      const staying = await createUser();
+      const shared = await createMovie(app, leaving.token, { title: 'Shared' });
+      const onlyTheirs = await createMovie(app, staying.token, { title: 'Only theirs' });
+      await review(shared.id, leaving.token, 2);
+      await review(shared.id, staying.token, 8);
+      await review(onlyTheirs.id, leaving.token, 5);
+      expect(await getMovie(shared.id)).toMatchObject({ avgRating: 5, reviewsCount: 2 });
 
-    expect((await deleteUser(leaving.user.id, admin.token)).status).toBe(204);
+      const res =
+        by === 'an admin'
+          ? await deleteUser(leaving.user.id, admin.token)
+          : await deleteSelf(leaving.token);
+      expect(res.status).toBe(204);
 
-    expect(await UserModel.findById(leaving.user.id)).toBeNull();
-    expect(await ReviewModel.countDocuments({ user: leaving.user.id })).toBe(0);
-    expect(await ReviewModel.countDocuments({ user: staying.user.id })).toBe(1);
-    expect(await getMovie(shared.id)).toMatchObject({
-      createdBy: leaving.user.id,
-      avgRating: 8,
-      reviewsCount: 1,
-    });
-    expect(await getMovie(onlyTheirs.id)).toMatchObject({ avgRating: 0, reviewsCount: 0 });
-  });
+      expect(await UserModel.findById(leaving.user.id)).toBeNull();
+      expect(await ReviewModel.countDocuments({ user: leaving.user.id })).toBe(0);
+      expect(await ReviewModel.countDocuments({ user: staying.user.id })).toBe(1);
+      expect(await getMovie(shared.id)).toMatchObject({
+        createdBy: leaving.user.id,
+        avgRating: 8,
+        reviewsCount: 1,
+      });
+      expect(await getMovie(onlyTheirs.id)).toMatchObject({ avgRating: 0, reviewsCount: 0 });
+    },
+  );
 
   it('stops their token from adding movies or reviews', async () => {
     const admin = await createUser('admin');
@@ -154,5 +162,35 @@ describe('Deleting a user', () => {
     }
     expect(await ReviewModel.countDocuments()).toBe(0);
     expect((await request(app).get('/api/movies')).body.meta.total).toBe(1);
+  });
+});
+
+describe('DELETE /api/auth/me', () => {
+  it('deletes only the caller, whatever id is sent', async () => {
+    const leaving = await createUser();
+    const other = await createUser();
+    const res = await request(app)
+      .delete(`/api/auth/me?id=${other.user.id}`)
+      .set(auth(leaving.token))
+      .send({ id: other.user.id });
+    expect(res.status).toBe(204);
+    expect(await UserModel.findById(leaving.user.id)).toBeNull();
+    expect(await UserModel.findById(other.user.id)).not.toBeNull();
+  });
+
+  it('returns 401 when the account is already deleted', async () => {
+    const { token } = await createUser();
+    expect((await deleteSelf(token)).status).toBe(204);
+    expect((await deleteSelf(token)).status).toBe(401);
+  });
+
+  it('goes by the current role, not the one in the token', async () => {
+    const promoted = await createUser();
+    const demoted = await createUser('admin');
+    await promoted.user.updateOne({ role: 'admin' });
+    await demoted.user.updateOne({ role: 'user' });
+    expect((await deleteSelf(promoted.token)).status).toBe(403);
+    expect(await UserModel.findById(promoted.user.id)).not.toBeNull();
+    expect((await deleteSelf(demoted.token)).status).toBe(204);
   });
 });

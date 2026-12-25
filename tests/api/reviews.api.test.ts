@@ -164,4 +164,19 @@ describe('Reviews API', () => {
     const res = await request(app).patch(`/api/reviews/${body.data.id}`).set(auth(token)).send({});
     expect(res.status).toBe(400);
   });
+
+  it('refuses a review of a movie that is not out yet, but accepts one from this year', async () => {
+    const { token } = await createUser();
+    const year = new Date().getFullYear();
+    const upcoming = await createMovie(app, token, { releaseYear: year + 1 });
+    const current = await createMovie(app, token, { releaseYear: year });
+
+    const refused = await review(upcoming.id, token, { rating: 9 });
+    expect(refused.status).toBe(409);
+    expect(refused.body.error.message).toBe('This movie has not been released yet');
+    const movie = await request(app).get(`/api/movies/${upcoming.id}`);
+    expect(movie.body.data).toMatchObject({ avgRating: 0, reviewsCount: 0 });
+
+    expect((await review(current.id, token, { rating: 9 })).status).toBe(201);
+  });
 });

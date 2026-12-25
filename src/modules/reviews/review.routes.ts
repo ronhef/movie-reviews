@@ -19,7 +19,8 @@ export function registerReviewRoutes(api: Router, service: ReviewService, movies
     resourceName: 'review',
     notes: {
       create: {
-        description: 'Updates the average rating of the movie. One review per user per movie.',
+        description:
+          'Updates the average rating of the movie. One review per user per movie. A movie with a future release year cannot be reviewed yet (409).',
         errors: { 409: 'You have already reviewed this movie' },
       },
       update: {

@@ -10,17 +10,19 @@ import {
   z,
 } from '../../core/docs/openapi';
 import { UserEntity } from '../users/user.schemas';
+import type { UserService } from '../users/user.service';
 import { AuthResponse, loginSchema, registerSchema } from './auth.schemas';
 import { AuthController } from './auth.controller';
 import type { AuthService } from './auth.service';
 
-export function registerAuthRoutes(api: Router, service: AuthService) {
-  const controller = new AuthController(service);
+export function registerAuthRoutes(api: Router, service: AuthService, users: UserService) {
+  const controller = new AuthController(service, users);
   const router = Router();
 
   router.post('/register', validateBody(registerSchema), controller.register);
   router.post('/login', validateBody(loginSchema), controller.login);
   router.get('/me', authenticate, controller.me);
+  router.delete('/me', authenticate, controller.removeMe);
   api.use('/auth', router);
 
   const json = (schema: z.ZodType) => ({ 'application/json': { schema } });
@@ -66,6 +68,19 @@ export function registerAuthRoutes(api: Router, service: AuthService) {
     responses: {
       200: { description: 'Current user', content: json(z.object({ data: UserEntity })) },
       ...errorResponses([401]),
+    },
+  });
+  registry.registerPath({
+    method: 'delete',
+    path: '/auth/me',
+    tags: ['Auth'],
+    summary: 'Delete your own account',
+    description:
+      'Also deletes your reviews and updates the ratings. Movies you added stay. Cannot be undone. Admins cannot delete themselves. Requires login.',
+    security,
+    responses: {
+      204: { description: 'Deleted' },
+      ...errorResponses([401, 403], { 403: 'Admins cannot delete their own account' }),
     },
   });
 }
