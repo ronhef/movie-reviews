@@ -127,6 +127,7 @@ The docs are generated from the zod schemas that validate the requests, so the t
 | -------------------------------------- | --------- | ---- | ------- | ----- |
 | Register, log in                       | yes       | yes  | -       | yes   |
 | `GET /auth/me`                         | 401       | yes  | -       | yes   |
+| Delete own account (`DELETE /auth/me`) | 401       | yes  | -       | 403   |
 | Read movies and reviews                | yes       | yes  | yes     | yes   |
 | Add a movie, review a movie            | 401       | yes  | -       | yes   |
 | Edit or delete a movie                 | 401       | 403  | yes     | yes   |
@@ -152,7 +153,9 @@ Tested in `tests/api/permissions.api.test.ts`; the first row in `auth.api.test.t
 - **`avgRating` and `reviewsCount` are stored on the movie** and recalculated whenever a review is added, edited or deleted, so showing and sorting by rating is fast. The average is rounded to one decimal. Reviews that arrive at the same moment are safe: each recalculation takes a numbered ticket before it reads the reviews, and only the newest one is saved.
 - **Deleting a movie deletes its reviews.**
 - **Deleting a user deletes their reviews** and updates the ratings of those movies. **Movies they added stay**, because they also hold other people's reviews; once the deleted user's token expires, only an admin can edit them.
+- **A user can delete their own account but not edit it.** `DELETE /api/auth/me` works exactly like a deletion by an admin. It takes no id, so nobody can delete someone else with it.
 - **An admin can't remove their own admin role or delete their own account**, so the system isn't left without an admin. Changing or deleting users also checks in the database that the caller is still an admin.
+- **A movie that isn't out yet can't be reviewed** (409). Only the release year is stored, so a movie counts as released from January 1 of that year.
 - **Ratings are integers from 1 to 10.** Review text is optional.
 - **Unknown body fields are ignored**, not rejected: they are dropped before the request reaches the service (so sending `role` on register or `createdBy` on a movie has no effect).
 - **Passwords are 8 characters to 72 bytes**, because bcrypt ignores anything after 72 bytes.
@@ -162,7 +165,7 @@ Tested in `tests/api/permissions.api.test.ts`; the first row in `auth.api.test.t
 ## Endpoints
 
 ```
-POST   /api/auth/register      POST /api/auth/login      GET /api/auth/me
+POST   /api/auth/register      POST /api/auth/login      GET /api/auth/me         DELETE /api/auth/me
 GET    /api/movies             POST /api/movies
 GET    /api/movies/:id         PATCH /api/movies/:id     DELETE /api/movies/:id
 GET    /api/movies/:movieId/reviews                      POST /api/movies/:movieId/reviews

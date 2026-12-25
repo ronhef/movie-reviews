@@ -52,6 +52,11 @@ export class MovieService extends BaseService<IMovie> {
     return rejectDuplicate(super.update(id, data, ctx), DUPLICATE_MESSAGE);
   }
 
+  /** Only the year is stored, so a movie counts as released from the start of its release year. */
+  isUnreleased(movieId: string): Promise<boolean> {
+    return this.movies.exists({ _id: movieId, releaseYear: { $gt: new Date().getFullYear() } });
+  }
+
   /** Deleting a movie deletes its reviews too. */
   override async remove(id: string, ctx: RequestContext = {}) {
     const movie = await super.remove(id, ctx);

@@ -45,6 +45,7 @@ const rows: Row[] = [
   ['get', () => '/reviews', undefined, everyone],
   ['get', (i) => `/reviews/${i.review}`, undefined, everyone],
   ['get', () => '/auth/me', undefined, { ...everyone, anonymous: 401 }],
+  ['delete', () => '/auth/me', undefined, { anonymous: 401, user: 204, creator: 204, admin: 403 }],
   ['post', () => '/movies', movieInput(), { anonymous: 401, user: 201, creator: 201, admin: 201 }],
   [
     'post',
@@ -59,6 +60,7 @@ const rows: Row[] = [
   ['delete', (i) => `/movies/${i.movie}`, undefined, creatorOrAdmin(204)],
   ['get', () => '/users', undefined, adminOnly(200)],
   ['get', (i) => `/users/${i.user}`, undefined, adminOnly(200)],
+  // The creator is this user: nobody but an admin edits an account, not even its owner
   ['patch', (i) => `/users/${i.user}`, { username: 'renamed' }, adminOnly(200)],
   ['delete', (i) => `/users/${i.user}`, undefined, adminOnly(204)],
 ];

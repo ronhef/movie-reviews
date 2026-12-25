@@ -7,7 +7,7 @@ import { registerUserRoutes } from './modules/users/user.routes';
 
 export function createApiRouter({ services, repositories }: Container): Router {
   const api = Router();
-  registerAuthRoutes(api, services.auth);
+  registerAuthRoutes(api, services.auth, services.users);
   registerUserRoutes(api, services.users);
   registerMovieRoutes(api, services.movies);
   registerReviewRoutes(api, services.reviews, repositories.movies);
