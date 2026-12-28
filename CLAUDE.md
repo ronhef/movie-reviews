@@ -37,7 +37,7 @@ The course material is for ideas, not a source of truth: **it can contain mistak
 - All analyzers implement the same `ReviewAnalyzer` interface. `ANALYZER` in the environment picks one: nothing else in the code asks which one is running.
 - Analyzers know nothing about the database or HTTP. Only `OllamaClient` knows about Ollama.
 - The model's answer is untrusted input: parse it with zod before using it.
-- Compute in code whatever code can compute. The one exception we chose is the mismatch, which the model decides (see `SPEC.md`).
+- Compute in code whatever code can compute. The model only reads text.
 - Saving a review never waits for the analysis and never fails because of it.
 
 ## Tests
