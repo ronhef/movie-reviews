@@ -3,7 +3,19 @@
 REST API from assignment 1 (tag `A-1`), now extended with automatic analysis of reviews.
 The brief is `a2-brief.docx`, our spec and decisions are in `SPEC.md`. Read both before you write code.
 The brief is not in git (`*.docx` is ignored). If it is missing, ask.
-If anything disagrees, the brief wins, then `SPEC.md`. Say where they differ.
+
+## Course material
+
+**Order of priority: 1. the brief, 2. `SPEC.md`, 3. the course material.**
+The course material is for ideas, not a source of truth: **it can contain mistakes and outdated code.**
+
+- It is in `../AI-Systems-Software-Development-Course`, next to this repo, and not in git. If the folder is missing, ask.
+- Start from `TABLE_OF_CONTENTS.md`, then read the summary of the topic in `summaries/`. The PDFs next to it are the original slides: check there when a summary is unclear or matters for a decision.
+- Most relevant here: lecture 03 (LLM integration, prompts, structured output) and lecture 04 (testing vs. evaluation).
+- Before you plan or add anything new, look for the lecture that covers it, and prefer its approach when it is correct and simple. Name the lecture in the plan.
+- Never copy code or facts from it without checking them against the official documentation and our own code. If something there looks wrong or outdated, say so and explain what you do instead.
+- When you review code, you can use the lectures for ideas, but a difference from a lecture is not a mistake by itself.
+- If the lectures do not cover something, say so. Do not present your own idea as course material.
 
 ## Stack
 
@@ -45,6 +57,7 @@ If anything disagrees, the brief wins, then `SPEC.md`. Say where they differ.
 
 ## How to work
 
+- Before a plan, new code or a review: read the brief and `SPEC.md`, then the lectures on the topic (see Course material).
 - Work on one task at a time, each on its own branch with its own PR. Before starting, fetch and check that the other partner has not already pushed it.
 - **Before writing code, show how you are going to implement the task, and wait for our approval.**
 - Keep it simple: we must be able to explain every line. Prefer the shorter solution, and add nothing "for later".
