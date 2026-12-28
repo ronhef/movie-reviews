@@ -44,6 +44,7 @@ How to write a test, and which kind to pick: [tests/README.md](tests/README.md).
 | `PORT`                      | `3000`     |                                                                                 |
 | `AUTH_RATE_LIMIT_MAX`       | `20`       | Requests per window to `/auth/login` and `/auth/register`, per IP; over it, 429 |
 | `AUTH_RATE_LIMIT_WINDOW_MS` | `900000`   | Rate limit window (15 minutes)                                                  |
+| `ANALYZER`                  | `rules`    | How reviews are analyzed. `rules`: keywords, no model                           |
 
 ## Project structure
 
@@ -59,6 +60,7 @@ src/
     errors/          AppError
   modules/           resources: model, schemas (zod), service, routes
     auth/ users/ movies/ reviews/
+    analysis/        background analysis of review texts
   container.ts       creates repositories/services and wires their dependencies
   routes.ts          mounts every module under /api
   app.ts             builds the Express app (no listen, so tests can use it)

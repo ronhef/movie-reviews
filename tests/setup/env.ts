@@ -6,3 +6,5 @@ process.env.JWT_EXPIRES_IN = '1h';
 process.env.MONGO_URI ??= 'mongodb://placeholder';
 // Tests register and log in many times from the same IP; the limit itself has its own test.
 process.env.AUTH_RATE_LIMIT_MAX = '10000';
+// Never a real model, whatever .env says.
+process.env.ANALYZER = 'rules';

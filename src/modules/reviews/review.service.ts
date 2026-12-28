@@ -1,6 +1,7 @@
 import { AppError } from '../../core/errors/AppError';
 import { rejectDuplicate } from '../../core/errors/duplicateKey';
 import { BaseService, type RequestContext } from '../../core/crud/BaseService';
+import type { AnalysisService } from '../analysis/analysisService';
 import type { MovieService } from '../movies/movie.service';
 import type { UserRepository } from '../users/user.repository';
 import type { IReview } from './review.model';
@@ -13,6 +14,7 @@ export class ReviewService extends BaseService<IReview> {
     private readonly reviews: ReviewRepository,
     private readonly movies: MovieService,
     users: UserRepository,
+    private readonly analysis: AnalysisService,
   ) {
     super(reviews, {
       resourceName: 'Review',
@@ -36,11 +38,14 @@ export class ReviewService extends BaseService<IReview> {
       await this.reviews.deleteMany({ _id: review._id });
       throw AppError.notFound('Movie not found');
     }
+    this.analysis.start(review.id);
     return review;
   }
 
   override async update(id: string, data: Record<string, unknown>, ctx: RequestContext = {}) {
-    const review = await super.update(id, data, ctx);
+    // Resetting the analysis in the same write means an old result never appears next to new text
+    const review = await super.update(id, { ...data, analysis: { status: 'pending' } }, ctx);
+    this.analysis.start(review.id);
     await this.movies.recalculateStats(review.movie.toString());
     return review;
   }

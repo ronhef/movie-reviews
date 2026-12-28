@@ -11,6 +11,7 @@ describe('parseEnv', () => {
       JWT_EXPIRES_IN: '1d',
       AUTH_RATE_LIMIT_MAX: 20,
       AUTH_RATE_LIMIT_WINDOW_MS: 900_000,
+      ANALYZER: 'rules',
     });
   });
 
@@ -32,6 +33,10 @@ describe('parseEnv', () => {
 
   it('lists every problem in one error', () => {
     expect(() => parseEnv({ PORT: 'abc' })).toThrow(/PORT[\s\S]*MONGO_URI[\s\S]*JWT_SECRET/);
+  });
+
+  it('rejects an unknown ANALYZER', () => {
+    expect(() => parseEnv({ ...valid, ANALYZER: 'magic' })).toThrow('ANALYZER');
   });
 
   it.each(['abc', '3600', '1 day', ''])('rejects JWT_EXPIRES_IN="%s"', (value) => {
