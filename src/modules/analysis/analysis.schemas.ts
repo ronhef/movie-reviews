@@ -26,11 +26,8 @@ export type RawAnalysis = z.infer<typeof rawAnalysisSchema>;
 export type Aspect = keyof RawAnalysis['aspects'];
 export type AspectResult = z.infer<typeof aspectSchema>;
 
-/** The final result, after `finishAnalysis` checked the quotes and compared with the rating. */
-export type Analysis = RawAnalysis & { mismatch: boolean };
-
 /** What the background analysis stores on a review. */
-export type SavedAnalysis = { status: 'failed' } | ({ status: 'done' } & Analysis);
+export type SavedAnalysis = { status: 'failed' } | ({ status: 'done' } & RawAnalysis);
 
 /** What clients see on a review. Everything except the status appears only when it is `done`. */
 export const AnalysisEntity = rawAnalysisSchema

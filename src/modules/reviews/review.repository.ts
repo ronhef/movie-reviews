@@ -32,16 +32,14 @@ export class ReviewRepository extends BaseRepository<IReview> {
   }
 
   /**
-   * Saves the result only if the review still has the text and rating that were analyzed.
+   * Saves the result only if the review still has the text that was analyzed.
    * `updatedAt` stays the same, because the writer did not change anything.
    */
   async saveAnalysis(
-    analyzed: { id: string; text: string; rating: number },
+    analyzed: { id: string; text: string },
     analysis: SavedAnalysis,
   ): Promise<void> {
-    const { id, text, rating } = analyzed;
-    await this.model
-      .updateOne({ _id: id, text, rating }, { analysis }, { timestamps: false })
-      .exec();
+    const { id, text } = analyzed;
+    await this.model.updateOne({ _id: id, text }, { analysis }, { timestamps: false }).exec();
   }
 }

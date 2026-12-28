@@ -43,9 +43,11 @@ export class ReviewService extends BaseService<IReview> {
   }
 
   override async update(id: string, data: Record<string, unknown>, ctx: RequestContext = {}) {
-    // Resetting the analysis in the same write means an old result never appears next to new text
-    const review = await super.update(id, { ...data, analysis: { status: 'pending' } }, ctx);
-    this.analysis.start(review.id);
+    // Only a new text needs a new analysis. Resetting it in the same write means an old result
+    // never appears next to the new text.
+    const reset = data.text === undefined ? {} : { analysis: { status: 'pending' } };
+    const review = await super.update(id, { ...data, ...reset }, ctx);
+    this.analysis.start(review.id); // does nothing if the analysis is already done
     await this.movies.recalculateStats(review.movie.toString());
     return review;
   }

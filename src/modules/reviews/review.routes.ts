@@ -25,7 +25,7 @@ export function registerReviewRoutes(api: Router, service: ReviewService, movies
       },
       update: {
         description:
-          'Send only the fields to change. Updates the average rating of the movie and analyzes the review again.',
+          'Send only the fields to change. Updates the average rating of the movie. A new `text` is analyzed again.',
       },
       remove: { description: 'Updates the average rating of the movie.' },
     },

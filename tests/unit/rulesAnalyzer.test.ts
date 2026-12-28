@@ -1,5 +1,5 @@
 import { rawAnalysisSchema } from '../../src/modules/analysis/analysis.schemas';
-import { finishAnalysis } from '../../src/modules/analysis/finishAnalysis';
+import { checkQuotes } from '../../src/modules/analysis/finishAnalysis';
 import { RulesAnalyzer } from '../../src/modules/analysis/rulesAnalyzer';
 
 const analyze = (text: string) => new RulesAnalyzer().analyze(text);
@@ -99,5 +99,5 @@ it('returns a valid analysis whose quotes all pass the quote check', async () =>
   const raw = await analyze(text);
 
   expect(rawAnalysisSchema.parse(raw)).toEqual(raw);
-  expect(finishAnalysis(raw, text, 6).aspects).toEqual(raw.aspects);
+  expect(checkQuotes(raw, text).aspects).toEqual(raw.aspects);
 });

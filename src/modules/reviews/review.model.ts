@@ -1,5 +1,7 @@
 import { Schema, model, type InferSchemaType } from 'mongoose';
 import { toJSONOptions } from '../../core/db/toJSON';
+import type { RawAnalysis } from '../analysis/analysis.schemas';
+import { isMismatch } from '../analysis/finishAnalysis';
 
 export const MIN_RATING = 1;
 export const MAX_RATING = 10;
@@ -19,7 +21,6 @@ const analysisSchema = new Schema(
     },
     spoiler: { isSpoiler: Boolean, reason: String },
     overall: String,
-    mismatch: Boolean,
   },
   { _id: false },
 );
@@ -45,8 +46,16 @@ const reviewSchema = new Schema(
     toJSON: {
       ...json,
       transform: (doc: unknown, ret: Record<string, unknown>) => {
+        const analysis = ret.analysis as { status: string; overall?: string; mismatch?: boolean };
         // Without text there is nothing to analyze, so it will not stay "pending" forever.
         if (!ret.text) ret.analysis = { status: 'none' };
+        // Not stored, so that it always follows the current rating
+        else if (analysis.status === 'done') {
+          analysis.mismatch = isMismatch(
+            analysis.overall as RawAnalysis['overall'],
+            ret.rating as number,
+          );
+        }
         return json.transform(doc, ret);
       },
     },

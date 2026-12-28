@@ -131,22 +131,34 @@ describe('Analysis of an edited review', () => {
     expect((await read(id)).analysis).toMatchObject({ overall: 'positive', mismatch: false });
   });
 
-  it('checks the mismatch again when only the rating changes', async () => {
+  it('keeps the result when only the rating changes, and compares it with the new rating', async () => {
+    const { edit } = await addReview({ rating: 8, text: BAD });
+    await analysis.whenIdle();
+
+    const res = await edit({ rating: 2 });
+
+    expect(res.body.data.analysis).toMatchObject({ status: 'done', mismatch: false });
+    await analysis.whenIdle();
+    expect(analyze).toHaveBeenCalledTimes(1);
+    expect((await edit({ rating: 5 })).body.data.analysis.mismatch).toBe(true);
+  });
+
+  it('tries a failed analysis again when the rating changes', async () => {
+    analyze.mockRejectedValueOnce(new Error('model is down'));
     const { id, edit } = await addReview({ rating: 8, text: BAD });
+    await analysis.whenIdle();
+
     await edit({ rating: 2 });
     await analysis.whenIdle();
 
     expect((await read(id)).analysis).toMatchObject({ status: 'done', mismatch: false });
   });
 
-  it.each([
-    ['text', { text: GOOD }],
-    ['rating', { rating: 2 }],
-  ])('does not store a result when the %s changed during the analysis', async (_, change) => {
+  it('does not store a result when the text changed during the analysis', async () => {
     const { finish, hasStarted } = holdNextAnalysis();
     const { id, edit } = await addReview({ rating: 8, text: BAD });
     await hasStarted;
-    await edit(change);
+    await edit({ text: GOOD });
     const afterEdit = holdNextAnalysis();
 
     finish();
@@ -156,6 +168,19 @@ describe('Analysis of an edited review', () => {
     afterEdit.finish();
     await analysis.whenIdle();
     expect((await read(id)).analysis).toMatchObject({ status: 'done', mismatch: false });
+  });
+
+  it('stores the result when only the rating changed during the analysis', async () => {
+    const { finish, hasStarted } = holdNextAnalysis();
+    const { id, edit } = await addReview({ rating: 8, text: BAD });
+    await hasStarted;
+    await edit({ rating: 2 });
+
+    finish();
+    await analysis.whenIdle();
+
+    expect((await read(id)).analysis).toMatchObject({ status: 'done', mismatch: false });
+    expect(analyze).toHaveBeenCalledTimes(1);
   });
 
   it('copes with a review that is deleted during the analysis', async () => {

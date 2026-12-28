@@ -1,7 +1,7 @@
 import type { ReviewRepository } from '../reviews/review.repository';
 import type { SavedAnalysis } from './analysis.schemas';
 import type { ReviewAnalyzer } from './analyzer';
-import { finishAnalysis } from './finishAnalysis';
+import { checkQuotes } from './finishAnalysis';
 
 /**
  * Analyzes reviews in the background, one at a time. The queue is only in memory: whatever is
@@ -36,18 +36,18 @@ export class AnalysisService {
       const review = await this.reviews.findById(reviewId);
       // Deleted, edited to have no text, or already analyzed by an earlier item in the queue
       if (!review?.text || review.analysis.status === 'done') return;
-      const { text, rating } = review;
-      const analysis = await this.analyze(reviewId, text, rating);
-      await this.reviews.saveAnalysis({ id: reviewId, text, rating }, analysis);
+      const { text } = review;
+      const analysis = await this.analyze(reviewId, text);
+      await this.reviews.saveAnalysis({ id: reviewId, text }, analysis);
     } catch (err) {
       console.error(`Could not load or save the analysis of review ${reviewId}:`, err);
     }
   }
 
-  private async analyze(reviewId: string, text: string, rating: number): Promise<SavedAnalysis> {
+  private async analyze(reviewId: string, text: string): Promise<SavedAnalysis> {
     try {
       const raw = await this.analyzer.analyze(text);
-      return { status: 'done', ...finishAnalysis(raw, text, rating) };
+      return { status: 'done', ...checkQuotes(raw, text) };
     } catch (err) {
       console.error(`Analysis of review ${reviewId} failed:`, err);
       return { status: 'failed' };
