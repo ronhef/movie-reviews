@@ -130,6 +130,33 @@ it('ignores a summary sent by the client', async () => {
   expect(edited.body.data.aspects.acting.positive).toBe(0);
 });
 
+it('recalculateAllStats also corrects a movie that has no reviews left', async () => {
+  await MovieModel.updateOne({ _id: movieId }, { reviewsCount: 1, 'aspects.acting.positive': 1 });
+
+  await movies.recalculateAllStats();
+
+  expect(await readMovie()).toMatchObject({
+    reviewsCount: 0,
+    aspects: { acting: { positive: 0 } },
+  });
+});
+
+it('recalculateAllStats goes on to the next movie after an error', async () => {
+  const { token } = await createUser();
+  const other = await createMovie(app, token);
+  await MovieModel.updateMany({}, { reviewsCount: 9 });
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  vi.spyOn(container.repositories.reviews, 'statsForMovie').mockRejectedValueOnce(new Error('db'));
+
+  await movies.recalculateAllStats();
+
+  // One of the two failed, whichever came first
+  const counts = await MovieModel.find({ _id: { $in: [movieId, other.id] } }).distinct(
+    'reviewsCount',
+  );
+  expect(counts.sort()).toEqual([0, 9]);
+});
+
 it('recalculateAllStats fills in a summary that is missing', async () => {
   await addReview({ text: GOOD });
   await analysis.whenIdle();

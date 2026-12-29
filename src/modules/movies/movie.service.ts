@@ -12,6 +12,10 @@ export class MovieRepository extends BaseRepository<IMovie> {
     super(MovieModel);
   }
 
+  async allIds(): Promise<string[]> {
+    return (await this.model.distinct('_id').exec()).map(String);
+  }
+
   /** Takes the next rating ticket, or returns null if the movie doesn't exist. */
   async takeRatingTicket(movieId: string): Promise<number | null> {
     const movie = await this.model
@@ -83,11 +87,15 @@ export class MovieService extends BaseService<IMovie> {
 
   /**
    * Called when the server starts: it covers analyses from before the summary existed, and a
-   * server that stopped between saving an analysis and updating the movie.
+   * server that stopped between a change to a review and the update of its movie.
    */
   async recalculateAllStats(): Promise<void> {
-    for (const movieId of await this.reviews.reviewedMovieIds()) {
-      await this.recalculateStats(movieId);
+    for (const movieId of await this.movies.allIds()) {
+      try {
+        await this.recalculateStats(movieId);
+      } catch (err) {
+        console.error(`Could not update the stats of movie ${movieId}:`, err); // go on to the next
+      }
     }
   }
 }

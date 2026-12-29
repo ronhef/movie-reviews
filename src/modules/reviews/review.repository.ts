@@ -30,10 +30,6 @@ export class ReviewRepository extends BaseRepository<IReview> {
     return ids.map(String);
   }
 
-  async reviewedMovieIds(): Promise<string[]> {
-    return (await this.model.distinct('movie').exec()).map(String);
-  }
-
   async statsForMovie(movieId: string): Promise<MovieStats> {
     // One counter for each pair, e.g. acting_positive
     const counters = ASPECTS.flatMap((aspect) =>
