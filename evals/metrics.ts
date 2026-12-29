@@ -96,8 +96,9 @@ function finalAnswer({ raw }: Run, { text, rating }: LabelledReview) {
   };
 }
 
-/** Whether all runs gave the same answer. Quotes and reasons may differ. */
+/** Whether all runs gave the same valid answer. Quotes and reasons may differ. */
 function runsAgree({ review, runs }: ReviewRuns): boolean {
+  if (runs.some(({ raw }) => raw === null)) return false;
   return new Set(runs.map((run) => JSON.stringify(finalAnswer(run, review)))).size === 1;
 }
 

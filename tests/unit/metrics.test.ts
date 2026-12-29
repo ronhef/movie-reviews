@@ -136,6 +136,10 @@ describe('computeMetrics', () => {
     expect(metrics.agreement).toBe(1 / 2);
   });
 
+  it('does not count runs that all failed as agreement', () => {
+    expect(computeMetrics([{ review: review(), runs: [failed, failed] }]).agreement).toBe(0);
+  });
+
   it('computes the average time and the p95', () => {
     // 1, 2, ... 20: the average is 10.5, and 19 of the 20 runs took 19 or less
     const runs = Array.from({ length: 20 }, (_, i) => run({}, { ms: 20 - i }));
@@ -169,5 +173,11 @@ describe('dataset', () => {
     expect(dataset.filter(({ set }) => set === 'final')).toHaveLength(30);
     expect(new Set(dataset.map(({ id }) => id)).size).toBe(40);
     expect(new Set(dataset.map(({ text }) => text)).size).toBe(40);
+  });
+
+  it('has a final review close to the longest text the API accepts', () => {
+    const lengths = dataset.filter(({ set }) => set === 'final').map(({ text }) => text.length);
+    expect(Math.max(...lengths)).toBeGreaterThan(1800);
+    expect(Math.max(...lengths)).toBeLessThanOrEqual(2000);
   });
 });
