@@ -1,4 +1,5 @@
 import { idExample, timestamp, z } from '../../core/docs/openapi';
+import { AnalysisEntity } from '../analysis/analysis.schemas';
 import { MAX_RATING, MIN_RATING } from './review.model';
 
 export const createReviewSchema = z
@@ -28,6 +29,7 @@ export const ReviewEntity = z
       .openapi({ description: 'Who wrote it, or null if that account no longer exists' }),
     rating: z.number().int().openapi({ example: 8 }),
     text: z.string().optional().openapi({ example: 'Mind-bending and stylish.' }),
+    analysis: AnalysisEntity,
     createdAt: timestamp(),
     updatedAt: timestamp(),
   })

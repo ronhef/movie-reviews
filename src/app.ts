@@ -3,7 +3,7 @@ import express from 'express';
 import helmet from 'helmet';
 import swaggerUi from 'swagger-ui-express';
 import { env } from './config/env';
-import { createContainer } from './container';
+import { createContainer, type Container } from './container';
 import { generateOpenApiDocument } from './core/docs/openapi';
 import { errorHandler, notFoundHandler } from './core/middlewares/errorHandler';
 import { createRateLimiter, type RateLimitOptions } from './core/middlewares/rateLimit';
@@ -12,6 +12,8 @@ import { createApiRouter } from './routes';
 export interface AppOptions {
   /** Limit for the login and register routes. Defaults to the AUTH_RATE_LIMIT_* env vars. */
   authRateLimit?: RateLimitOptions;
+  /** Defaults to a new one. */
+  container?: Container;
 }
 
 /** Builds the Express app without listening, so tests can use it with supertest. */
@@ -35,7 +37,7 @@ export function createApp(options: AppOptions = {}) {
   );
   app.use(['/api/auth/login', '/api/auth/register'], authLimiter);
 
-  app.use('/api', createApiRouter(createContainer()));
+  app.use('/api', createApiRouter(options.container ?? createContainer()));
 
   // Routes must be registered before the document is generated.
   const openapi = generateOpenApiDocument();

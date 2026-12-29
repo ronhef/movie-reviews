@@ -1,9 +1,5 @@
 import type { RawAnalysis } from '../../src/modules/analysis/analysis.schemas';
-import {
-  finishAnalysis,
-  isMismatch,
-  isQuoteInText,
-} from '../../src/modules/analysis/finishAnalysis';
+import { checkQuotes, isMismatch, isQuoteInText } from '../../src/modules/analysis/finishAnalysis';
 
 const text = 'I didn’t like it.  The plot is “deep”, they say. The Acting is superb!';
 const notMentioned = { sentiment: 'not_mentioned', quote: '' } as const;
@@ -73,7 +69,7 @@ describe('isMismatch', () => {
   });
 });
 
-describe('finishAnalysis', () => {
+describe('checkQuotes', () => {
   it.each(['acting', 'plot', 'directing', 'cinematography', 'music'] as const)(
     'removes only %s when its quote is wrong',
     (aspect) => {
@@ -81,7 +77,7 @@ describe('finishAnalysis', () => {
       const all = { acting: good, plot: good, directing: good, cinematography: good, music: good };
       const input = raw({ ...all, [aspect]: { sentiment: 'positive', quote: 'Invented' } });
 
-      const { aspects } = finishAnalysis(input, text, 3);
+      const { aspects } = checkQuotes(input, text);
 
       expect(aspects).toEqual({ ...all, [aspect]: notMentioned });
     },
@@ -90,13 +86,12 @@ describe('finishAnalysis', () => {
   it('clears a quote on an aspect that is not mentioned', () => {
     const input = raw({ plot: { sentiment: 'not_mentioned', quote: 'I didn’t like it.' } });
 
-    expect(finishAnalysis(input, text, 3).aspects.plot).toEqual(notMentioned);
+    expect(checkQuotes(input, text).aspects.plot).toEqual(notMentioned);
   });
 
-  it('adds the mismatch and keeps the rest', () => {
+  it('keeps the rest', () => {
     const input = raw();
 
-    expect(finishAnalysis(input, text, 8)).toEqual({ ...input, mismatch: true });
-    expect(finishAnalysis(input, text, 2)).toEqual({ ...input, mismatch: false });
+    expect(checkQuotes(input, text)).toEqual(input);
   });
 });

@@ -1,7 +1,7 @@
-import type { Analysis, AspectResult, RawAnalysis } from './analysis.schemas';
+import type { AspectResult, RawAnalysis } from './analysis.schemas';
 
-/** The part that code computes in the same way for every analyzer. */
-export function finishAnalysis(raw: RawAnalysis, text: string, rating: number): Analysis {
+/** Checks the quotes in the same way for every analyzer. */
+export function checkQuotes(raw: RawAnalysis, text: string): RawAnalysis {
   const { acting, plot, directing, cinematography, music } = raw.aspects;
   return {
     ...raw,
@@ -12,7 +12,6 @@ export function finishAnalysis(raw: RawAnalysis, text: string, rating: number): 
       cinematography: checkQuote(cinematography, text),
       music: checkQuote(music, text),
     },
-    mismatch: isMismatch(raw.overall, rating),
   };
 }
 

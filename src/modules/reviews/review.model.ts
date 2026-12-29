@@ -1,8 +1,31 @@
 import { Schema, model, type InferSchemaType } from 'mongoose';
 import { toJSONOptions } from '../../core/db/toJSON';
+import type { RawAnalysis } from '../analysis/analysis.schemas';
+import { isMismatch } from '../analysis/finishAnalysis';
 
 export const MIN_RATING = 1;
 export const MAX_RATING = 10;
+
+const aspect = { sentiment: String, quote: String };
+
+// Written only by the server. The results are validated before they get here (analysis.schemas.ts).
+const analysisSchema = new Schema(
+  {
+    status: { type: String, enum: ['pending', 'done', 'failed'], default: 'pending' },
+    aspects: {
+      acting: aspect,
+      plot: aspect,
+      directing: aspect,
+      cinematography: aspect,
+      music: aspect,
+    },
+    spoiler: { isSpoiler: Boolean, reason: String },
+    overall: String,
+  },
+  { _id: false },
+);
+
+const json = toJSONOptions();
 
 const reviewSchema = new Schema(
   {
@@ -16,8 +39,27 @@ const reviewSchema = new Schema(
       validate: { validator: Number.isInteger, message: 'rating must be an integer' },
     },
     text: { type: String, trim: true, maxlength: 2000 },
+    analysis: { type: analysisSchema, required: true, default: () => ({}) },
   },
-  { timestamps: true, toJSON: toJSONOptions() },
+  {
+    timestamps: true,
+    toJSON: {
+      ...json,
+      transform: (doc: unknown, ret: Record<string, unknown>) => {
+        const analysis = ret.analysis as { status: string; overall?: string; mismatch?: boolean };
+        // Without text there is nothing to analyze, so it will not stay "pending" forever.
+        if (!ret.text) ret.analysis = { status: 'none' };
+        // Not stored, so that it always follows the current rating
+        else if (analysis.status === 'done') {
+          analysis.mismatch = isMismatch(
+            analysis.overall as RawAnalysis['overall'],
+            ret.rating as number,
+          );
+        }
+        return json.transform(doc, ret);
+      },
+    },
+  },
 );
 
 // One review per user per movie.

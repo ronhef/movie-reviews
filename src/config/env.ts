@@ -21,6 +21,8 @@ const envSchema = z.object({
     .int()
     .positive()
     .default(15 * 60 * 1000),
+  /** Which version analyzes the reviews. */
+  ANALYZER: z.enum(['rules']).default('rules'),
 });
 
 export type Env = z.infer<typeof envSchema>;
