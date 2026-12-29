@@ -27,7 +27,7 @@ function review(labels: Partial<LabelledReview['labels']> = {}, rating = 6): Lab
 /** A completely correct answer to `review()`, except for the given changes. */
 function run(
   aspects: Partial<RawAnalysis['aspects']> = {},
-  { isSpoiler = false, overall = 'mixed' as RawAnalysis['overall'], ms = 100 } = {},
+  { isSpoiler = false, overall = 'mixed' as RawAnalysis['overall'], ms = 100, tokens = 0 } = {},
 ): Run {
   return {
     raw: {
@@ -43,10 +43,11 @@ function run(
       overall,
     },
     ms,
+    tokens,
   };
 }
 
-const failed: Run = { raw: null, ms: 100 };
+const failed: Run = { raw: null, ms: 100, tokens: 0 };
 
 describe('computeMetrics', () => {
   it('gives full marks to correct answers', () => {
@@ -138,6 +139,11 @@ describe('computeMetrics', () => {
 
   it('does not count runs that all failed as agreement', () => {
     expect(computeMetrics([{ review: review(), runs: [failed, failed] }]).agreement).toBe(0);
+  });
+
+  it('computes the average number of tokens', () => {
+    const runs = [run({}, { tokens: 700 }), run({}, { tokens: 800 })];
+    expect(computeMetrics([{ review: review(), runs }]).averageTokens).toBe(750);
   });
 
   it('computes the average time and the p95', () => {

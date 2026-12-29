@@ -16,20 +16,20 @@ npm run dev
 
 ## Scripts
 
-| Command                           | What it does                                                         |
-| --------------------------------- | -------------------------------------------------------------------- |
-| `npm run dev`                     | Dev server with reload on change                                     |
-| `npm run build` / `start`         | Compile to `dist` and run it                                         |
-| `npm test`                        | All tests (in-memory MongoDB, nothing to install)                    |
-| `npm run test:atlas`              | All tests on the Atlas cluster from `.env`, in temporary databases   |
-| `npm run test:unit`               | Unit tests only                                                      |
-| `npm run test:integration`        | Integration tests only                                               |
-| `npm run test:api`                | API tests only                                                       |
-| `npm run test:coverage`           | All tests with a coverage report; fails below the minimum            |
-| `npm run eval`                    | Compares the analyzers with our labels and writes `evals/results.md` |
-| `npm run typecheck`               | Type check                                                           |
-| `npm run lint` / `lint:fix`       | ESLint (typescript-eslint), optionally auto-fixing                   |
-| `npm run format` / `format:check` | Format with Prettier, or only check it                               |
+| Command                           | What it does                                                                       |
+| --------------------------------- | ---------------------------------------------------------------------------------- |
+| `npm run dev`                     | Dev server with reload on change                                                   |
+| `npm run build` / `start`         | Compile to `dist` and run it                                                       |
+| `npm test`                        | All tests (in-memory MongoDB, nothing to install)                                  |
+| `npm run test:atlas`              | All tests on the Atlas cluster from `.env`, in temporary databases                 |
+| `npm run test:unit`               | Unit tests only                                                                    |
+| `npm run test:integration`        | Integration tests only                                                             |
+| `npm run test:api`                | API tests only                                                                     |
+| `npm run test:coverage`           | All tests with a coverage report; fails below the minimum                          |
+| `npm run eval`                    | Compares the analyzers with our labels and writes `evals/results.md`. Needs Ollama |
+| `npm run typecheck`               | Type check                                                                         |
+| `npm run lint` / `lint:fix`       | ESLint (typescript-eslint), optionally auto-fixing                                 |
+| `npm run format` / `format:check` | Format with Prettier, or only check it                                             |
 
 CI (GitHub Actions) runs lint, format check, typecheck, tests with minimum coverage, and build on every push and pull request.
 
@@ -37,15 +37,21 @@ How to write a test, and which kind to pick: [tests/README.md](tests/README.md).
 
 ## Environment variables
 
-| Variable                    | Default    | Notes                                                                           |
-| --------------------------- | ---------- | ------------------------------------------------------------------------------- |
-| `MONGO_URI`                 | (required) | The server refuses to start without it                                          |
-| `JWT_SECRET`                | (required) | The server refuses to start without it                                          |
-| `JWT_EXPIRES_IN`            | `1d`       | Token lifetime                                                                  |
-| `PORT`                      | `3000`     |                                                                                 |
-| `AUTH_RATE_LIMIT_MAX`       | `20`       | Requests per window to `/auth/login` and `/auth/register`, per IP; over it, 429 |
-| `AUTH_RATE_LIMIT_WINDOW_MS` | `900000`   | Rate limit window (15 minutes)                                                  |
-| `ANALYZER`                  | `rules`    | How reviews are analyzed. `rules`: keywords, no model                           |
+| Variable                    | Default                  | Notes                                                                                       |
+| --------------------------- | ------------------------ | ------------------------------------------------------------------------------------------- |
+| `MONGO_URI`                 | (required)               | The server refuses to start without it                                                      |
+| `JWT_SECRET`                | (required)               | The server refuses to start without it                                                      |
+| `JWT_EXPIRES_IN`            | `1d`                     | Token lifetime                                                                              |
+| `PORT`                      | `3000`                   |                                                                                             |
+| `AUTH_RATE_LIMIT_MAX`       | `20`                     | Requests per window to `/auth/login` and `/auth/register`, per IP; over it, 429             |
+| `AUTH_RATE_LIMIT_WINDOW_MS` | `900000`                 | Rate limit window (15 minutes)                                                              |
+| `ANALYZER`                  | `rules`                  | How reviews are analyzed. `rules`: keywords, no model. `llm-basic`: a local model in Ollama |
+| `OLLAMA_URL`                | `http://localhost:11434` | Used only by the LLM versions                                                               |
+| `OLLAMA_MODEL`              | `gemma3:4b`              | Used only by the LLM versions                                                               |
+
+## Analyzing reviews with a model
+
+By default no model is needed. To use one, install [Ollama](https://ollama.com/download), download the model with `ollama pull gemma3:4b`, set `ANALYZER=llm-basic` in `.env` and restart the server. If Ollama is not running, reviews are still saved, with `analysis.status: "failed"`, and are analyzed again on the next start.
 
 ## Project structure
 
@@ -59,6 +65,7 @@ src/
     auth/            JWT, roles
     docs/            OpenAPI registry (Swagger is generated from the zod schemas)
     errors/          AppError
+    llm/             LlmClient (interface) and OllamaClient
   modules/           resources: model, schemas (zod), service, routes
     auth/ users/ movies/ reviews/
     analysis/        background analysis of review texts

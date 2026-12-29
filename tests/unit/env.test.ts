@@ -35,6 +35,10 @@ describe('parseEnv', () => {
     expect(() => parseEnv({ PORT: 'abc' })).toThrow(/PORT[\s\S]*MONGO_URI[\s\S]*JWT_SECRET/);
   });
 
+  it('rejects an OLLAMA_URL without http', () => {
+    expect(() => parseEnv({ ...valid, OLLAMA_URL: 'localhost:11434' })).toThrow('OLLAMA_URL');
+  });
+
   it('rejects an unknown ANALYZER', () => {
     expect(() => parseEnv({ ...valid, ANALYZER: 'magic' })).toThrow('ANALYZER');
   });
