@@ -14,5 +14,5 @@
     "resolveJsonModule": true,
     "types": ["node", "vitest/globals"]
   },
-  "include": ["src", "tests", "vitest.config.mts"]
+  "include": ["src", "tests", "evals", "vitest.config.mts"]
 }
