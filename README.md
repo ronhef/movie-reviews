@@ -154,7 +154,8 @@ Tested in `tests/api/permissions.api.test.ts`; the first row in `auth.api.test.t
 - **Lists always sort by `_id` last**, so items with equal values (such as the same rating) never repeat or go missing between pages.
 - **Reviews include the writer's `id` and `username`**, so a client can show who wrote them. Email and role are never included.
 - **One review per user per movie** (checked in the service and enforced by a unique DB index). A duplicate returns 409.
-- **`avgRating` and `reviewsCount` are stored on the movie** and recalculated whenever a review is added, edited or deleted, so showing and sorting by rating is fast. The average is rounded to one decimal. Reviews that arrive at the same moment are safe: each recalculation takes a numbered ticket before it reads the reviews, and only the newest one is saved.
+- **`avgRating`, `reviewsCount` and `aspects` are stored on the movie** and recalculated whenever a review is added, edited or deleted, and when its analysis is done, so showing and sorting by rating is fast. The average is rounded to one decimal. Reviews that arrive at the same moment are safe: each recalculation takes a numbered ticket before it reads the reviews, and only the newest one is saved.
+- **`aspects` counts the opinions in the reviews of the movie**, e.g. acting: 14 positive, 3 negative, 1 mixed. Reviews that don't mention an aspect are not counted in it. The summaries of all movies are also recalculated when the server starts, in case it stopped before one was saved.
 - **Deleting a movie deletes its reviews.**
 - **Deleting a user deletes their reviews** and updates the ratings of those movies. **Movies they added stay**, because they also hold other people's reviews; once the deleted user's token expires, only an admin can edit them.
 - **A user can delete their own account but not edit it.** `DELETE /api/auth/me` works exactly like a deletion by an admin. It takes no id, so nobody can delete someone else with it.

@@ -20,6 +20,9 @@ async function main() {
   container.services.analysis.startMissing().catch((err) => {
     console.error('Could not look for reviews without an analysis:', err);
   });
+  container.services.movies.recalculateAllStats().catch((err) => {
+    console.error('Could not update the movie summaries:', err);
+  });
 
   const shutdown = createShutdown({ server, cleanup: disconnectDB });
   process.on('SIGINT', shutdown);

@@ -25,6 +25,24 @@ export const rawAnalysisSchema = z.object({
 export type RawAnalysis = z.infer<typeof rawAnalysisSchema>;
 export type Aspect = keyof RawAnalysis['aspects'];
 export type AspectResult = z.infer<typeof aspectSchema>;
+export const ASPECTS = Object.keys(rawAnalysisSchema.shape.aspects.shape) as Aspect[];
+
+const countsSchema = z.object({
+  positive: z.number().int().openapi({ example: 14 }),
+  negative: z.number().int().openapi({ example: 3 }),
+  mixed: z.number().int().openapi({ example: 1 }),
+});
+
+/** How many reviews of a movie have each opinion about each aspect. */
+export const aspectSummarySchema = z.object({
+  acting: countsSchema,
+  plot: countsSchema,
+  directing: countsSchema,
+  cinematography: countsSchema,
+  music: countsSchema,
+});
+
+export type AspectSummary = z.infer<typeof aspectSummarySchema>;
 
 /** What the background analysis stores on a review. */
 export type SavedAnalysis = { status: 'failed' } | ({ status: 'done' } & RawAnalysis);

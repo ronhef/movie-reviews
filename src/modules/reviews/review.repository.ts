@@ -1,7 +1,23 @@
 import { Types } from 'mongoose';
 import { BaseRepository } from '../../core/crud/BaseRepository';
-import type { SavedAnalysis } from '../analysis/analysis.schemas';
+import {
+  ASPECTS,
+  type Aspect,
+  type AspectSummary,
+  type SavedAnalysis,
+} from '../analysis/analysis.schemas';
 import { ReviewModel, type IReview } from './review.model';
+
+export interface MovieStats {
+  avgRating: number;
+  reviewsCount: number;
+  aspects: AspectSummary;
+}
+
+/** Counts the reviews with this opinion. Without a finished analysis there is nothing to count. */
+const countOf = (aspect: Aspect, sentiment: string) => ({
+  $sum: { $cond: [{ $eq: [`$analysis.aspects.${aspect}.sentiment`, sentiment] }, 1, 0] },
+});
 
 export class ReviewRepository extends BaseRepository<IReview> {
   constructor() {
@@ -14,13 +30,38 @@ export class ReviewRepository extends BaseRepository<IReview> {
     return ids.map(String);
   }
 
-  async statsForMovie(movieId: string): Promise<{ avgRating: number; reviewsCount: number }> {
-    const [stats] = await this.model.aggregate<{ avg: number; count: number }>([
+  async statsForMovie(movieId: string): Promise<MovieStats> {
+    // One counter for each pair, e.g. acting_positive
+    const counters = ASPECTS.flatMap((aspect) =>
+      ['positive', 'negative', 'mixed'].map((sentiment) => [
+        `${aspect}_${sentiment}`,
+        countOf(aspect, sentiment),
+      ]),
+    );
+    const [stats] = await this.model.aggregate<Record<string, number>>([
       { $match: { movie: new Types.ObjectId(movieId) } },
-      { $group: { _id: null, avg: { $avg: '$rating' }, count: { $sum: 1 } } },
+      {
+        $group: {
+          _id: null,
+          avg: { $avg: '$rating' },
+          count: { $sum: 1 },
+          ...Object.fromEntries(counters),
+        },
+      },
     ]);
-    if (!stats) return { avgRating: 0, reviewsCount: 0 };
-    return { avgRating: Math.round(stats.avg * 10) / 10, reviewsCount: stats.count };
+    const summary = ASPECTS.map((aspect) => [
+      aspect,
+      {
+        positive: stats?.[`${aspect}_positive`] ?? 0,
+        negative: stats?.[`${aspect}_negative`] ?? 0,
+        mixed: stats?.[`${aspect}_mixed`] ?? 0,
+      },
+    ]);
+    return {
+      avgRating: Math.round((stats?.avg ?? 0) * 10) / 10,
+      reviewsCount: stats?.count ?? 0,
+      aspects: Object.fromEntries(summary) as AspectSummary,
+    };
   }
 
   /** Reviews with text whose analysis is missing, still pending, or failed. */

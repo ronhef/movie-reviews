@@ -1,4 +1,4 @@
-import type { Aspect, RawAnalysis } from '../src/modules/analysis/analysis.schemas';
+import { ASPECTS, type RawAnalysis } from '../src/modules/analysis/analysis.schemas';
 import { checkQuotes, isMismatch, isQuoteInText } from '../src/modules/analysis/finishAnalysis';
 import type { LabelledReview } from './dataset';
 
@@ -13,8 +13,6 @@ export interface ReviewRuns {
   review: LabelledReview;
   runs: Run[];
 }
-
-const ASPECTS: Aspect[] = ['acting', 'plot', 'directing', 'cinematography', 'music'];
 
 /** Every metric is a share between 0 and 1, or null when there was nothing to measure. */
 export function computeMetrics(results: ReviewRuns[]) {

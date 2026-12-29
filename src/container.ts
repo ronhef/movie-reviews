@@ -22,7 +22,7 @@ export function createContainer({ analyzer = analyzers[env.ANALYZER]() }: Contai
 
   const movieService = new MovieService(movieRepository, reviewRepository, userRepository);
 
-  const analysisService = new AnalysisService(reviewRepository, analyzer);
+  const analysisService = new AnalysisService(reviewRepository, movieService, analyzer);
 
   return {
     repositories: { users: userRepository, movies: movieRepository, reviews: reviewRepository },

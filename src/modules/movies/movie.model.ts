@@ -3,6 +3,9 @@ import { toJSONOptions } from '../../core/db/toJSON';
 
 export const FIRST_FILM_YEAR = 1888;
 
+const count = { type: Number, default: 0 };
+const counts = { positive: count, negative: count, mixed: count };
+
 const movieSchema = new Schema(
   {
     title: { type: String, required: true, trim: true, maxlength: 200 },
@@ -12,9 +15,16 @@ const movieSchema = new Schema(
     actors: { type: [String], default: [] },
     description: { type: String, trim: true, maxlength: 5000 },
     createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
-    // Kept in sync by ReviewService whenever a review changes.
+    // Kept in sync by MovieService.recalculateStats, whenever a review or its analysis changes.
     avgRating: { type: Number, default: 0 },
     reviewsCount: { type: Number, default: 0 },
+    aspects: {
+      acting: counts,
+      plot: counts,
+      directing: counts,
+      cinematography: counts,
+      music: counts,
+    },
     // Internal: orders rating updates that happen together. See MovieService.recalculateStats.
     ratingTicket: { type: Number, select: false },
   },

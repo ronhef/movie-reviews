@@ -1,7 +1,7 @@
 import { BaseRepository } from '../../core/crud/BaseRepository';
 import { BaseService, type RequestContext } from '../../core/crud/BaseService';
 import { rejectDuplicate } from '../../core/errors/duplicateKey';
-import type { ReviewRepository } from '../reviews/review.repository';
+import type { MovieStats, ReviewRepository } from '../reviews/review.repository';
 import type { UserRepository } from '../users/user.repository';
 import { MovieModel, type IMovie } from './movie.model';
 
@@ -12,22 +12,29 @@ export class MovieRepository extends BaseRepository<IMovie> {
     super(MovieModel);
   }
 
+  async allIds(): Promise<string[]> {
+    return (await this.model.distinct('_id').exec()).map(String);
+  }
+
   /** Takes the next rating ticket, or returns null if the movie doesn't exist. */
   async takeRatingTicket(movieId: string): Promise<number | null> {
     const movie = await this.model
-      .findByIdAndUpdate(movieId, { $inc: { ratingTicket: 1 } }, { returnDocument: 'after' })
+      .findByIdAndUpdate(
+        movieId,
+        { $inc: { ratingTicket: 1 } },
+        { returnDocument: 'after', timestamps: false },
+      )
       .select('+ratingTicket')
       .exec();
     return movie?.ratingTicket ?? null;
   }
 
-  /** Saves the rating, unless a newer ticket was taken in the meantime. */
-  async saveRating(
-    movieId: string,
-    ratingTicket: number,
-    stats: { avgRating: number; reviewsCount: number },
-  ): Promise<void> {
-    await this.model.updateOne({ _id: movieId, ratingTicket }, stats).exec();
+  /**
+   * Saves the stats, unless a newer ticket was taken in the meantime.
+   * `updatedAt` stays the same, because nobody edited the movie.
+   */
+  async saveStats(movieId: string, ratingTicket: number, stats: MovieStats): Promise<void> {
+    await this.model.updateOne({ _id: movieId, ratingTicket }, stats, { timestamps: false }).exec();
   }
 }
 
@@ -65,8 +72,8 @@ export class MovieService extends BaseService<IMovie> {
   }
 
   /**
-   * Recomputes avgRating / reviewsCount from the reviews collection. Call it after the review
-   * change is saved. Returns false if the movie doesn't exist.
+   * Recomputes avgRating, reviewsCount and aspects from the reviews collection. Call it after the
+   * change to a review or its analysis is saved. Returns false if the movie doesn't exist.
    *
    * Changes that arrive together are safe: each takes a ticket before reading the reviews, and
    * only the holder of the newest ticket saves. That one read last, so it saw every change.
@@ -74,7 +81,21 @@ export class MovieService extends BaseService<IMovie> {
   async recalculateStats(movieId: string): Promise<boolean> {
     const ticket = await this.movies.takeRatingTicket(movieId);
     if (ticket === null) return false;
-    await this.movies.saveRating(movieId, ticket, await this.reviews.statsForMovie(movieId));
+    await this.movies.saveStats(movieId, ticket, await this.reviews.statsForMovie(movieId));
     return true;
+  }
+
+  /**
+   * Called when the server starts: it covers analyses from before the summary existed, and a
+   * server that stopped between a change to a review and the update of its movie.
+   */
+  async recalculateAllStats(): Promise<void> {
+    for (const movieId of await this.movies.allIds()) {
+      try {
+        await this.recalculateStats(movieId);
+      } catch (err) {
+        console.error(`Could not update the stats of movie ${movieId}:`, err); // go on to the next
+      }
+    }
   }
 }
