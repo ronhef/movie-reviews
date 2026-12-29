@@ -1,3 +1,4 @@
+import type { MovieService } from '../movies/movie.service';
 import type { ReviewRepository } from '../reviews/review.repository';
 import type { SavedAnalysis } from './analysis.schemas';
 import type { ReviewAnalyzer } from './analyzer';
@@ -12,6 +13,7 @@ export class AnalysisService {
 
   constructor(
     private readonly reviews: ReviewRepository,
+    private readonly movies: MovieService,
     private readonly analyzer: ReviewAnalyzer,
   ) {}
 
@@ -39,8 +41,9 @@ export class AnalysisService {
       const { text } = review;
       const analysis = await this.analyze(reviewId, text);
       await this.reviews.saveAnalysis({ id: reviewId, text }, analysis);
+      await this.movies.recalculateStats(review.movie.toString());
     } catch (err) {
-      console.error(`Could not load or save the analysis of review ${reviewId}:`, err);
+      console.error(`Could not finish the analysis of review ${reviewId}:`, err);
     }
   }
 

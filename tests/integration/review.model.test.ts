@@ -38,11 +38,20 @@ describe('Review model', () => {
 
 describe('ReviewRepository.statsForMovie', () => {
   const repo = new ReviewRepository();
+  const none = { positive: 0, negative: 0, mixed: 0 };
+  const noAspects = {
+    acting: none,
+    plot: none,
+    directing: none,
+    cinematography: none,
+    music: none,
+  };
 
   it('returns zeros when there are no reviews', async () => {
     expect(await repo.statsForMovie(new Types.ObjectId().toString())).toEqual({
       avgRating: 0,
       reviewsCount: 0,
+      aspects: noAspects,
     });
   });
 
@@ -54,6 +63,33 @@ describe('ReviewRepository.statsForMovie', () => {
       { movie, user: new Types.ObjectId(), rating: 8 },
       { movie: new Types.ObjectId(), user: new Types.ObjectId(), rating: 1 },
     ]);
-    expect(await repo.statsForMovie(movie.toString())).toEqual({ avgRating: 7.7, reviewsCount: 3 });
+    expect(await repo.statsForMovie(movie.toString())).toMatchObject({
+      avgRating: 7.7,
+      reviewsCount: 3,
+    });
+  });
+
+  it('counts each opinion about each aspect, only in that movie', async () => {
+    const movie = new Types.ObjectId();
+    const add = (acting: string, music: string, movieId = movie) =>
+      ReviewModel.create({
+        movie: movieId,
+        user: new Types.ObjectId(),
+        rating: 8,
+        analysis: {
+          status: 'done',
+          aspects: { acting: { sentiment: acting }, music: { sentiment: music } },
+        },
+      });
+    await add('positive', 'negative');
+    await add('positive', 'not_mentioned');
+    await add('mixed', 'negative');
+    await add('positive', 'positive', new Types.ObjectId());
+
+    expect((await repo.statsForMovie(movie.toString())).aspects).toEqual({
+      ...noAspects,
+      acting: { positive: 2, negative: 0, mixed: 1 },
+      music: { positive: 0, negative: 2, mixed: 0 },
+    });
   });
 });

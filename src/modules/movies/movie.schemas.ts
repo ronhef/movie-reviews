@@ -1,4 +1,5 @@
 import { idExample, timestamp, z } from '../../core/docs/openapi';
+import { aspectSummarySchema } from '../analysis/analysis.schemas';
 import { FIRST_FILM_YEAR } from './movie.model';
 
 const maxYear = () => new Date().getFullYear() + 5;
@@ -53,6 +54,10 @@ export const MovieEntity = z
     createdBy: z.string().openapi({ example: idExample }),
     avgRating: z.number().openapi({ example: 8.5 }),
     reviewsCount: z.number().int().openapi({ example: 2 }),
+    aspects: aspectSummarySchema.openapi({
+      description:
+        'How many reviews are positive, negative or mixed about each aspect. Counts only finished analyses.',
+    }),
     createdAt: timestamp(),
     updatedAt: timestamp(),
   })
