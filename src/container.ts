@@ -1,18 +1,13 @@
-import { env, type Env } from './config/env';
+import { env } from './config/env';
 import { AnalysisService } from './modules/analysis/analysisService';
 import type { ReviewAnalyzer } from './modules/analysis/analyzer';
-import { RulesAnalyzer } from './modules/analysis/rulesAnalyzer';
+import { analyzers } from './modules/analysis/analyzers';
 import { AuthService } from './modules/auth/auth.service';
 import { MovieRepository, MovieService } from './modules/movies/movie.service';
 import { ReviewRepository } from './modules/reviews/review.repository';
 import { ReviewService } from './modules/reviews/review.service';
 import { UserRepository } from './modules/users/user.repository';
 import { UserService } from './modules/users/user.service';
-
-/** The only place that knows which analyzers exist. */
-const analyzers: Record<Env['ANALYZER'], () => ReviewAnalyzer> = {
-  rules: () => new RulesAnalyzer(),
-};
 
 export interface ContainerOptions {
   /** Defaults to the one chosen by the ANALYZER env var. Tests pass a fake. */

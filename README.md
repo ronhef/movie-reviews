@@ -16,19 +16,20 @@ npm run dev
 
 ## Scripts
 
-| Command                           | What it does                                                       |
-| --------------------------------- | ------------------------------------------------------------------ |
-| `npm run dev`                     | Dev server with reload on change                                   |
-| `npm run build` / `start`         | Compile to `dist` and run it                                       |
-| `npm test`                        | All tests (in-memory MongoDB, nothing to install)                  |
-| `npm run test:atlas`              | All tests on the Atlas cluster from `.env`, in temporary databases |
-| `npm run test:unit`               | Unit tests only                                                    |
-| `npm run test:integration`        | Integration tests only                                             |
-| `npm run test:api`                | API tests only                                                     |
-| `npm run test:coverage`           | All tests with a coverage report; fails below the minimum          |
-| `npm run typecheck`               | Type check                                                         |
-| `npm run lint` / `lint:fix`       | ESLint (typescript-eslint), optionally auto-fixing                 |
-| `npm run format` / `format:check` | Format with Prettier, or only check it                             |
+| Command                           | What it does                                                         |
+| --------------------------------- | -------------------------------------------------------------------- |
+| `npm run dev`                     | Dev server with reload on change                                     |
+| `npm run build` / `start`         | Compile to `dist` and run it                                         |
+| `npm test`                        | All tests (in-memory MongoDB, nothing to install)                    |
+| `npm run test:atlas`              | All tests on the Atlas cluster from `.env`, in temporary databases   |
+| `npm run test:unit`               | Unit tests only                                                      |
+| `npm run test:integration`        | Integration tests only                                               |
+| `npm run test:api`                | API tests only                                                       |
+| `npm run test:coverage`           | All tests with a coverage report; fails below the minimum            |
+| `npm run eval`                    | Compares the analyzers with our labels and writes `evals/results.md` |
+| `npm run typecheck`               | Type check                                                           |
+| `npm run lint` / `lint:fix`       | ESLint (typescript-eslint), optionally auto-fixing                   |
+| `npm run format` / `format:check` | Format with Prettier, or only check it                               |
 
 CI (GitHub Actions) runs lint, format check, typecheck, tests with minimum coverage, and build on every push and pull request.
 
@@ -65,6 +66,7 @@ src/
   routes.ts          mounts every module under /api
   app.ts             builds the Express app (no listen, so tests can use it)
   server.ts          connects to the DB and listens
+evals/               labelled reviews, metrics and `npm run eval` (separate from the tests)
 tests/
   unit/ integration/ api/   setup/ helpers/
 ```
