@@ -19,7 +19,8 @@
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format:check": "prettier --check .",
-    "test:atlas": "vitest run --mode atlas"
+    "test:atlas": "vitest run --mode atlas",
+    "eval": "tsx evals/run.ts"
   },
   "keywords": [],
   "author": "",
