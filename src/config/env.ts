@@ -22,7 +22,7 @@ const envSchema = z.object({
     .positive()
     .default(15 * 60 * 1000),
   /** Which version analyzes the reviews. */
-  ANALYZER: z.enum(['rules', 'llm-basic', 'llm-improved']).default('rules'),
+  ANALYZER: z.enum(['rules', 'llm-basic', 'llm-improved']).default('llm-improved'),
   /** Used only by the LLM versions. The defaults are in OllamaClient. */
   OLLAMA_URL: z.url({ protocol: /^https?$/ }).optional(),
   OLLAMA_MODEL: z.string().min(1).optional(),

@@ -37,21 +37,24 @@ How to write a test, and which kind to pick: [tests/README.md](tests/README.md).
 
 ## Environment variables
 
-| Variable                    | Default                  | Notes                                                                                                                                                                      |
-| --------------------------- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `MONGO_URI`                 | (required)               | The server refuses to start without it                                                                                                                                     |
-| `JWT_SECRET`                | (required)               | The server refuses to start without it                                                                                                                                     |
-| `JWT_EXPIRES_IN`            | `1d`                     | Token lifetime                                                                                                                                                             |
-| `PORT`                      | `3000`                   |                                                                                                                                                                            |
-| `AUTH_RATE_LIMIT_MAX`       | `20`                     | Requests per window to `/auth/login` and `/auth/register`, per IP; over it, 429                                                                                            |
-| `AUTH_RATE_LIMIT_WINDOW_MS` | `900000`                 | Rate limit window (15 minutes)                                                                                                                                             |
-| `ANALYZER`                  | `rules`                  | How reviews are analyzed. `rules`: keywords, no model. `llm-basic`: a local model in Ollama. `llm-improved`: the same model with analysis steps and examples in the prompt |
-| `OLLAMA_URL`                | `http://localhost:11434` | Used only by the LLM versions                                                                                                                                              |
-| `OLLAMA_MODEL`              | `gemma3:4b`              | Used only by the LLM versions                                                                                                                                              |
+| Variable                    | Default                  | Notes                                                                                                                                                                                            |
+| --------------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `MONGO_URI`                 | (required)               | The server refuses to start without it                                                                                                                                                           |
+| `JWT_SECRET`                | (required)               | The server refuses to start without it                                                                                                                                                           |
+| `JWT_EXPIRES_IN`            | `1d`                     | Token lifetime                                                                                                                                                                                   |
+| `PORT`                      | `3000`                   |                                                                                                                                                                                                  |
+| `AUTH_RATE_LIMIT_MAX`       | `20`                     | Requests per window to `/auth/login` and `/auth/register`, per IP; over it, 429                                                                                                                  |
+| `AUTH_RATE_LIMIT_WINDOW_MS` | `900000`                 | Rate limit window (15 minutes)                                                                                                                                                                   |
+| `ANALYZER`                  | `llm-improved`           | How reviews are analyzed. `llm-improved`: a local model in Ollama, with analysis steps and examples in the prompt. `llm-basic`: the same model with a simple prompt. `rules`: keywords, no model |
+| `OLLAMA_URL`                | `http://localhost:11434` | Used only by the LLM versions                                                                                                                                                                    |
+| `OLLAMA_MODEL`              | `gemma3:4b`              | Used only by the LLM versions                                                                                                                                                                    |
 
 ## Analyzing reviews with a model
 
-By default no model is needed. To use one, install [Ollama](https://ollama.com/download), download the model with `ollama pull gemma3:4b`, set `ANALYZER=llm-basic` or `ANALYZER=llm-improved` in `.env` and restart the server. If Ollama is not running, reviews are still saved, with `analysis.status: "failed"`, and are analyzed again on the next start.
+Reviews are analyzed by a local model. Install [Ollama](https://ollama.com/download) and download the model with `ollama pull gemma3:4b`. If Ollama is not running, reviews are still saved, with `analysis.status: "failed"`, and are analyzed again on the next start. To work without a model, set `ANALYZER=rules` in `.env` and restart the server.
+
+- [docs/comparison-report.md](docs/comparison-report.md) (in Hebrew): the three versions compared, and why we chose `llm-improved`
+- [SPEC.md](SPEC.md): what the analysis does, and the decisions the assignment left open
 
 ## Project structure
 
@@ -73,6 +76,7 @@ src/
   routes.ts          mounts every module under /api
   app.ts             builds the Express app (no listen, so tests can use it)
   server.ts          connects to the DB and listens
+docs/                the comparison report
 evals/               labelled reviews, metrics and `npm run eval` (separate from the tests)
 tests/
   unit/ integration/ api/   setup/ helpers/

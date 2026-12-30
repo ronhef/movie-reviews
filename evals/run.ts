@@ -64,7 +64,7 @@ async function runOnce(analyzer: ReviewAnalyzer, llm: CountingClient, text: stri
 
 async function main() {
   dotenv.config({ quiet: true });
-  const chosen = process.env.ANALYZER ?? 'rules';
+  const chosen = process.env.ANALYZER ?? 'llm-improved';
   if (!(chosen in analyzers)) throw new Error(`Unknown ANALYZER: ${chosen}`);
   const set = process.argv[2] === 'improve' ? 'improve' : 'final';
   const reviews = dataset.filter((review) => review.set === set);
