@@ -4,9 +4,13 @@
  * npm run eval              the 30 final reviews. Writes evals/results.md, and fails when the
  *                           version chosen by ANALYZER is below the threshold
  * npm run eval -- improve   the 10 reviews for working on the prompt. Only prints
+ *
+ * Ollama has to be running.
  */
 import { writeFileSync } from 'node:fs';
 import dotenv from 'dotenv';
+import type { LlmClient, LlmRequest } from '../src/core/llm/LlmClient';
+import { OllamaClient } from '../src/core/llm/OllamaClient';
 import type { ReviewAnalyzer } from '../src/modules/analysis/analyzer';
 import { analyzers } from '../src/modules/analysis/analyzers';
 import { dataset } from './dataset';
@@ -32,15 +36,30 @@ const ROWS: [string, (metrics: Metrics) => string][] = [
   ['Same answer in all runs', (m) => percent(m.agreement)],
   ['Time: average', (m) => seconds(m.averageMs)],
   ['Time: p95', (m) => seconds(m.p95Ms)],
+  ['Tokens: average', (m) => String(Math.round(m.averageTokens))],
 ];
 
-async function runOnce(analyzer: ReviewAnalyzer, text: string): Promise<Run> {
+/** Passes every call on to the model, and counts the tokens. */
+class CountingClient implements LlmClient {
+  tokens = 0;
+
+  constructor(private readonly llm: LlmClient) {}
+
+  async complete(request: LlmRequest) {
+    const answer = await this.llm.complete(request);
+    this.tokens += answer.tokens;
+    return answer;
+  }
+}
+
+async function runOnce(analyzer: ReviewAnalyzer, llm: CountingClient, text: string): Promise<Run> {
+  llm.tokens = 0;
   const start = performance.now();
   const raw = await analyzer.analyze(text).catch((err: unknown) => {
     console.error('Analysis failed:', err);
     return null;
   });
-  return { raw, ms: performance.now() - start };
+  return { raw, ms: performance.now() - start, tokens: llm.tokens };
 }
 
 async function main() {
@@ -50,14 +69,20 @@ async function main() {
   const set = process.argv[2] === 'improve' ? 'improve' : 'final';
   const reviews = dataset.filter((review) => review.set === set);
 
+  const llm = new CountingClient(
+    new OllamaClient(process.env.OLLAMA_URL, process.env.OLLAMA_MODEL),
+  );
+  // Not measured: the first call loads the model. If Ollama is not ready, the eval stops here.
+  await llm.complete({ system: '', user: 'Ready?', schema: { type: 'boolean' }, temperature: 0 });
+
   const versions: { name: string; results: ReviewRuns[]; metrics: Metrics }[] = [];
   for (const [name, create] of Object.entries(analyzers)) {
-    const analyzer = create();
+    const analyzer = create(llm);
     const results: ReviewRuns[] = [];
     // One at a time, as in the application, so that the times are realistic
     for (const review of reviews) {
       const runs: Run[] = [];
-      for (let i = 0; i < RUNS; i++) runs.push(await runOnce(analyzer, review.text));
+      for (let i = 0; i < RUNS; i++) runs.push(await runOnce(analyzer, llm, review.text));
       results.push({ review, runs });
     }
     versions.push({ name, results, metrics: computeMetrics(results) });

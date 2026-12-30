@@ -6,6 +6,8 @@ import type { LabelledReview } from './dataset';
 export interface Run {
   raw: RawAnalysis | null;
   ms: number;
+  /** Of the prompt and the answer, including the second try. 0 without a model. */
+  tokens: number;
 }
 
 /** All the runs of one version on one review. */
@@ -53,9 +55,10 @@ export function computeMetrics(results: ReviewRuns[]) {
     validAnswers: share(all, ({ run }) => run.raw !== null),
     realQuotes: share(quotes, (isReal) => isReal),
     agreement: share(results, runsAgree),
-    averageMs: times.reduce((sum, ms) => sum + ms, 0) / times.length,
+    averageMs: average(times),
     // 95% of the runs were at least this fast
     p95Ms: times[Math.ceil(times.length * 0.95) - 1],
+    averageTokens: average(all.map(({ run }) => run.tokens)),
   };
 }
 
@@ -121,6 +124,8 @@ const recall = (answers: YesNo[]) =>
 
 const isCorrect = ({ expected, actual }: { expected: unknown; actual: unknown }) =>
   expected === actual;
+
+const average = (numbers: number[]) => numbers.reduce((sum, n) => sum + n, 0) / numbers.length;
 
 function share<T>(items: T[], matches: (item: T) => boolean): number | null {
   return items.length === 0 ? null : items.filter(matches).length / items.length;

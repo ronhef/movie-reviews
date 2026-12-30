@@ -1,4 +1,5 @@
 import { env } from './config/env';
+import { OllamaClient } from './core/llm/OllamaClient';
 import { AnalysisService } from './modules/analysis/analysisService';
 import type { ReviewAnalyzer } from './modules/analysis/analyzer';
 import { analyzers } from './modules/analysis/analyzers';
@@ -14,8 +15,11 @@ export interface ContainerOptions {
   analyzer?: ReviewAnalyzer;
 }
 
+const createAnalyzer = () =>
+  analyzers[env.ANALYZER](new OllamaClient(env.OLLAMA_URL, env.OLLAMA_MODEL));
+
 /** Builds every repository and service once and wires their dependencies. */
-export function createContainer({ analyzer = analyzers[env.ANALYZER]() }: ContainerOptions = {}) {
+export function createContainer({ analyzer = createAnalyzer() }: ContainerOptions = {}) {
   const userRepository = new UserRepository();
   const movieRepository = new MovieRepository();
   const reviewRepository = new ReviewRepository();
