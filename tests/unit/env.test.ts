@@ -11,7 +11,7 @@ describe('parseEnv', () => {
       JWT_EXPIRES_IN: '1d',
       AUTH_RATE_LIMIT_MAX: 20,
       AUTH_RATE_LIMIT_WINDOW_MS: 900_000,
-      ANALYZER: 'rules',
+      ANALYZER: 'llm-improved',
     });
   });
 
