@@ -181,9 +181,9 @@ describe('dataset', () => {
     expect(new Set(dataset.map(({ text }) => text)).size).toBe(40);
   });
 
-  it('has a final review close to the longest text the API accepts', () => {
-    const lengths = dataset.filter(({ set }) => set === 'final').map(({ text }) => text.length);
+  it.each(['improve', 'final'])('has a very long review in the %s set', (name) => {
+    const lengths = dataset.filter(({ set }) => set === name).map(({ text }) => text.length);
     expect(Math.max(...lengths)).toBeGreaterThan(1800);
-    expect(Math.max(...lengths)).toBeLessThanOrEqual(2000);
+    expect(Math.max(...lengths)).toBeLessThanOrEqual(2000); // the most the API accepts
   });
 });
