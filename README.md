@@ -75,7 +75,7 @@ src/
     auth/            JWT, roles
     docs/            OpenAPI registry (Swagger is generated from the zod schemas)
     errors/          AppError
-    llm/             LlmClient (interface), OllamaClient, and completeJson (a checked answer)
+    llm/             LlmClient (interface), OllamaClient, and completeJson (a checked answer, JSON or text)
   modules/           resources: model, schemas (zod), service, routes
     auth/ users/ movies/ reviews/
     analysis/        background analysis of review texts

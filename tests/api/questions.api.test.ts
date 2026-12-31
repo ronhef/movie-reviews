@@ -106,6 +106,21 @@ describe('a question in Hebrew', () => {
     expect(toHebrew).toBe('Text: Christopher Nolan.');
   });
 
+  it('is translated on a second try after a failure', async () => {
+    complete.mockRejectedValueOnce(new Error('token repeat limit reached'));
+    modelSays(
+      'Who directed Inception?',
+      { hasAnswer: true, answer: 'Christopher Nolan.', sources: [1] },
+      'x'.repeat(3001),
+      'כריסטופר נולאן.',
+    );
+
+    const res = await ask('מי ביים את התחלה?');
+
+    expect(res.body.data.answer).toBe('כריסטופר נולאן.');
+    expect(complete.mock.calls.map(([sent]) => sent.temperature)).toEqual([0, 0.3, 0, 0, 0.3]);
+  });
+
   it('gets "no information" in Hebrew', async () => {
     search.mockResolvedValue([]);
     modelSays('Who directed Titanic?');

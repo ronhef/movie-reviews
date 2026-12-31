@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { completeJson } from '../../src/core/llm/completeJson';
+import { completeJson, completeText } from '../../src/core/llm/completeJson';
 import type { LlmAnswer, LlmRequest } from '../../src/core/llm/LlmClient';
 
 const complete = vi.fn<(request: LlmRequest) => Promise<LlmAnswer>>();
@@ -32,6 +32,18 @@ it.each([
   expect(await ask()).toEqual({ year: 1999 });
 
   expect(complete.mock.calls.map(([request]) => request.temperature)).toEqual([0, 0.3]);
+});
+
+it('asks for plain text without a schema, checks it, and tries once more', async () => {
+  complete.mockResolvedValueOnce(answer('  ')).mockResolvedValueOnce(answer(' Hello\n'));
+  const text = z.string().trim().min(1);
+
+  expect(await completeText({ complete }, { system: 's', user: 'u' }, text)).toBe('Hello');
+
+  expect(complete.mock.calls).toEqual([
+    [{ system: 's', user: 'u', temperature: 0 }],
+    [{ system: 's', user: 'u', temperature: 0.3 }],
+  ]);
 });
 
 it('throws after two failures', async () => {
