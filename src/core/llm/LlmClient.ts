@@ -3,8 +3,8 @@ export interface LlmRequest {
   system: string;
   /** The text to work on. */
   user: string;
-  /** The JSON schema that the answer has to follow. */
-  schema: object;
+  /** The JSON schema that the answer has to follow. Without it, the answer is plain text. */
+  schema?: object;
   /** 0 gives nearly the same answer every time. Higher is more varied. */
   temperature: number;
 }

@@ -67,6 +67,10 @@ const errorDocs: Record<number, { description: string; message: string }> = {
     message: 'Too many requests, please try again later',
   },
   500: { description: 'Unexpected server error', message: 'Internal server error' },
+  503: {
+    description: 'The language model is not available',
+    message: 'The language model is not available, please try again later',
+  },
 };
 
 /** An example error: just the message, or the message with details. */
@@ -125,6 +129,7 @@ export function generateOpenApiDocument() {
       { name: 'Users', description: 'User management, for admins only' },
       { name: 'Movies', description: 'Anyone can read. The creator or an admin can edit' },
       { name: 'Reviews', description: 'Ratings from 1 to 10, one review per user per movie' },
+      { name: 'Questions', description: 'Ask about the movies in your own words' },
     ],
     servers: [{ url: '/api' }],
   });

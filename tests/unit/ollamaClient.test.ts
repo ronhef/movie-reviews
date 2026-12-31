@@ -50,9 +50,16 @@ it('sends the request and returns the text with all the tokens', async () => {
       ],
       format: { type: 'object' },
       stream: false,
-      options: { temperature: 0, num_predict: 1000 },
+      options: { temperature: 0, num_predict: 1000, num_ctx: 4096 },
     },
   });
+});
+
+it('asks for plain text when there is no schema', async () => {
+  reply = { status: 200, body: JSON.stringify({ message: { content: 'Hello' } }) };
+  const { system, user, temperature } = request;
+  expect((await client.complete({ system, user, temperature })).text).toBe('Hello');
+  expect(received.body).not.toHaveProperty('format');
 });
 
 it('fails with the message of Ollama, e.g. when the model was not downloaded', async () => {

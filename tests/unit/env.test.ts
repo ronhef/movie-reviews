@@ -12,6 +12,7 @@ describe('parseEnv', () => {
       AUTH_RATE_LIMIT_MAX: 20,
       AUTH_RATE_LIMIT_WINDOW_MS: 900_000,
       ANALYZER: 'llm-improved',
+      RETRIEVER: 'none',
     });
   });
 
@@ -39,8 +40,8 @@ describe('parseEnv', () => {
     expect(() => parseEnv({ ...valid, OLLAMA_URL: 'localhost:11434' })).toThrow('OLLAMA_URL');
   });
 
-  it('rejects an unknown ANALYZER', () => {
-    expect(() => parseEnv({ ...valid, ANALYZER: 'magic' })).toThrow('ANALYZER');
+  it.each(['ANALYZER', 'RETRIEVER'])('rejects an unknown %s', (name) => {
+    expect(() => parseEnv({ ...valid, [name]: 'magic' })).toThrow(name);
   });
 
   it.each(['abc', '3600', '1 day', ''])('rejects JWT_EXPIRES_IN="%s"', (value) => {

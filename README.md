@@ -46,8 +46,9 @@ How to write a test, and which kind to pick: [tests/README.md](tests/README.md).
 | `AUTH_RATE_LIMIT_MAX`       | `20`                     | Requests per window to `/auth/login` and `/auth/register`, per IP; over it, 429                                                                                                                  |
 | `AUTH_RATE_LIMIT_WINDOW_MS` | `900000`                 | Rate limit window (15 minutes)                                                                                                                                                                   |
 | `ANALYZER`                  | `llm-improved`           | How reviews are analyzed. `llm-improved`: a local model in Ollama, with analysis steps and examples in the prompt. `llm-basic`: the same model with a simple prompt. `rules`: keywords, no model |
-| `OLLAMA_URL`                | `http://localhost:11434` | Used only by the LLM versions                                                                                                                                                                    |
-| `OLLAMA_MODEL`              | `gemma3:4b`              | Used only by the LLM versions                                                                                                                                                                    |
+| `RETRIEVER`                 | `none`                   | How to search for the answer to a question. `none`: no search, the model answers from what it knows                                                                                              |
+| `OLLAMA_URL`                | `http://localhost:11434` | Used by the LLM versions of the analysis, and to answer questions                                                                                                                                |
+| `OLLAMA_MODEL`              | `gemma3:4b`              | Used by the LLM versions of the analysis, and to answer questions                                                                                                                                |
 
 ## Analyzing reviews with a model
 
@@ -55,6 +56,12 @@ Reviews are analyzed by a local model. Install [Ollama](https://ollama.com/downl
 
 - [docs/comparison-report.md](docs/comparison-report.md) (in Hebrew): the three versions compared, and why we chose `llm-improved`
 - [SPEC.md](SPEC.md): what the analysis does, and the decisions the assignment left open
+
+## Questions about the movies
+
+`POST /api/questions` with `{ "question": "..." }`, in English or in Hebrew, returns `{ hasAnswer, answer, sources }`. It needs a login and Ollama (without it: 503). `RETRIEVER` chooses the version that searches for the answer. So far there is only `none`: the model answers from what it knows, so there are no sources, and it can be wrong. The decisions are in [SPEC-A3.md](SPEC-A3.md).
+
+A question in Hebrew is translated to English before the search, and the answer is translated back, because the reviews are in English. The Hebrew of a small model is understandable but not perfect.
 
 ## Project structure
 
@@ -68,10 +75,11 @@ src/
     auth/            JWT, roles
     docs/            OpenAPI registry (Swagger is generated from the zod schemas)
     errors/          AppError
-    llm/             LlmClient (interface) and OllamaClient
+    llm/             LlmClient (interface), OllamaClient, and completeJson (a checked answer)
   modules/           resources: model, schemas (zod), service, routes
     auth/ users/ movies/ reviews/
     analysis/        background analysis of review texts
+    questions/       answers to questions: Retriever (search), Generator (answer), translation
   container.ts       creates repositories/services and wires their dependencies
   routes.ts          mounts every module under /api
   app.ts             builds the Express app (no listen, so tests can use it)
@@ -145,13 +153,14 @@ The docs are generated from the zod schemas that validate the requests, so the t
 | Delete own account (`DELETE /auth/me`) | 401       | yes  | -       | 403   |
 | Read movies and reviews                | yes       | yes  | yes     | yes   |
 | Add a movie, review a movie            | 401       | yes  | -       | yes   |
+| Ask a question                         | 401       | yes  | -       | yes   |
 | Edit or delete a movie                 | 401       | 403  | yes     | yes   |
 | Edit a review                          | 401       | 403  | yes     | 403   |
 | Delete a review                        | 401       | 403  | yes     | yes   |
 | List, view, edit or delete users       | 401       | 403  | -       | yes   |
 | Remove own admin role, delete own user | -         | -    | -       | 403   |
 
-Tested in `tests/api/permissions.api.test.ts`; the first row in `auth.api.test.ts` and the last in `users.api.test.ts`.
+Tested in `tests/api/permissions.api.test.ts`; the first row in `auth.api.test.ts`, asking a question in `questions.api.test.ts`, and the last in `users.api.test.ts`.
 
 ## Design decisions (details the assignment left open)
 
@@ -186,5 +195,6 @@ GET    /api/movies             POST /api/movies
 GET    /api/movies/:id         PATCH /api/movies/:id     DELETE /api/movies/:id
 GET    /api/movies/:movieId/reviews                      POST /api/movies/:movieId/reviews
 GET    /api/reviews            GET /api/reviews/:id      PATCH /api/reviews/:id   DELETE /api/reviews/:id
+POST   /api/questions
 GET    /api/users  (admin)     GET /api/users/:id        PATCH /api/users/:id     DELETE /api/users/:id
 ```

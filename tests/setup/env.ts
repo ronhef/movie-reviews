@@ -8,3 +8,5 @@ process.env.MONGO_URI ??= 'mongodb://placeholder';
 process.env.AUTH_RATE_LIMIT_MAX = '10000';
 // Never a real model, whatever .env says.
 process.env.ANALYZER = 'rules';
+// Whatever .env says, the tests choose the search themselves.
+process.env.RETRIEVER = 'none';
