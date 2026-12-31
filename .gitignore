@@ -7,5 +7,6 @@ coverage/
 !.env.example
 *.log
 
-# assignment brief (not part of the project)
+# assignment briefs (not part of the project)
 *.docx
+*.pdf
