@@ -50,6 +50,17 @@ describe('Movies API', () => {
     });
   });
 
+  it('accepts a description of 20000 characters, and no more', async () => {
+    const { token } = await createUser();
+    const post = (length: number) =>
+      request(app)
+        .post('/api/movies')
+        .set(auth(token))
+        .send(movieInput({ description: 'x'.repeat(length) }));
+    expect((await post(20000)).status).toBe(201);
+    expect((await post(20001)).status).toBe(400);
+  });
+
   it('accepts a release year up to five years ahead, and no further', async () => {
     const { token } = await createUser();
     const post = (releaseYear: number) =>

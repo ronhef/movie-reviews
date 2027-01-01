@@ -22,7 +22,7 @@ export default tseslint.config(
   },
   {
     // The entry point and CLI scripts are expected to print to the console.
-    files: ['src/server.ts', 'src/scripts/**', 'evals/run.ts'],
+    files: ['src/server.ts', 'src/scripts/**', 'evals/run.ts', 'data/load.ts', 'data/analyze.ts'],
     rules: { 'no-console': 'off' },
   },
   // Turns off rules that conflict with Prettier; must stay last.

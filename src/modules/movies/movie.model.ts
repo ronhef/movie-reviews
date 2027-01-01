@@ -13,7 +13,7 @@ const movieSchema = new Schema(
     genres: { type: [String], default: [] },
     director: { type: String, required: true, trim: true, maxlength: 100 },
     actors: { type: [String], default: [] },
-    description: { type: String, trim: true, maxlength: 5000 },
+    description: { type: String, trim: true, maxlength: 20000 },
     createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     // Kept in sync by MovieService.recalculateStats, whenever a review or its analysis changes.
     avgRating: { type: Number, default: 0 },

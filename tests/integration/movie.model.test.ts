@@ -31,7 +31,7 @@ describe('Movie model', () => {
   it.each([
     ['a title over 200 characters', { title: 'x'.repeat(201) }],
     ['a director over 100 characters', { director: 'x'.repeat(101) }],
-    ['a description over 5000 characters', { description: 'x'.repeat(5001) }],
+    ['a description over 20000 characters', { description: 'x'.repeat(20001) }],
     ['a year before the first film', { releaseYear: FIRST_FILM_YEAR - 1 }],
     ['a year that is not a number', { releaseYear: 'soon' }],
   ])('rejects %s', async (_name, overrides) => {
