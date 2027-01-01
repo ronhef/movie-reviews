@@ -7,7 +7,7 @@ A REST API for movies, reviews and ratings, built with Node.js, Express 5, TypeS
 ```bash
 npm install
 cp .env.example .env          # then set MONGO_URI (MongoDB Atlas) and JWT_SECRET
-npm run seed                  # optional: admin@example.com / user@example.com, password "password123"
+npm run load-data             # optional: 52 movies with 543 reviews, into an empty database
 npm run dev
 ```
 
@@ -26,6 +26,9 @@ npm run dev
 | `npm run test:integration`        | Integration tests only                                                             |
 | `npm run test:api`                | API tests only                                                                     |
 | `npm run test:coverage`           | All tests with a coverage report; fails below the minimum                          |
+| `npm run load-data`               | Loads the movies and reviews of `data/`, only into an empty database               |
+| `npm run analyze-data`            | Analyzes the reviews in `data/` that have no analysis yet. Needs Ollama            |
+| `npm run seed`                    | **Deletes** all users, movies and reviews, and adds a few small examples           |
 | `npm run eval`                    | Compares the analyzers with our labels and writes `evals/results.md`. Needs Ollama |
 | `npm run typecheck`               | Type check                                                                         |
 | `npm run lint` / `lint:fix`       | ESLint (typescript-eslint), optionally auto-fixing                                 |
@@ -34,6 +37,12 @@ npm run dev
 CI (GitHub Actions) runs lint, format check, typecheck, tests with minimum coverage, and build on every push and pull request.
 
 How to write a test, and which kind to pick: [tests/README.md](tests/README.md).
+
+## Data
+
+`npm run load-data` fills an empty database with 52 real movies and 543 reviews. Ten of the movies have a plot of more than 800 words. **The reviews and the texts were written with an AI tool (Claude) for this project, and are not opinions of real people.** More about the source, and what the texts say about each movie: [data/README.md](data/README.md).
+
+The script stops if the database already has users, movies or reviews. To load the data next to an existing database, change the database name in `MONGO_URI`. All loaded users have the password `password123` (the admin is `admin@example.com`), so use the data only for development.
 
 ## Environment variables
 
@@ -84,6 +93,7 @@ src/
   routes.ts          mounts every module under /api
   app.ts             builds the Express app (no listen, so tests can use it)
   server.ts          connects to the DB and listens
+data/                movies and reviews to load, and the scripts that load and analyze them
 docs/                the comparison report
 evals/               labelled reviews, metrics and `npm run eval` (separate from the tests)
 tests/

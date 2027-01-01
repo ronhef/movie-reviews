@@ -26,7 +26,7 @@ export const createMovieSchema = z
     description: z
       .string()
       .trim()
-      .max(5000)
+      .max(20000)
       .optional()
       .openapi({ example: 'A hacker learns the truth about reality.' }),
   })

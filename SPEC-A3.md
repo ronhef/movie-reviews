@@ -71,7 +71,7 @@ Goal: a user asks a free question, and the system answers from the movies and re
 | #   | What                                                                      | Who (proposal)                   | Needs |
 | --- | ------------------------------------------------------------------------- | -------------------------------- | ----- |
 | 1   | This document                                                             | Both                             |       |
-| 2   | The data and the script that loads it                                     | Roei                             | 1     |
+| 2   | The data and the script that loads it                                     | Ron                              | 1     |
 | 3   | The shared base (interfaces, generator, endpoint, Swagger) and version A  | Ron                              | 1     |
 | 4   | The questions, the metrics and the eval script                            | Roei                             | 2, 3  |
 | 5   | Version B                                                                 | Ron                              | 3     |
