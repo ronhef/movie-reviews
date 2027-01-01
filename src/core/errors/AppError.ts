@@ -31,4 +31,8 @@ export class AppError extends Error {
   static conflict(message = 'Conflict', details?: unknown) {
     return new AppError(409, message, details);
   }
+
+  static unavailable(message = 'Service unavailable') {
+    return new AppError(503, message);
+  }
 }

@@ -16,6 +16,10 @@ export class MovieRepository extends BaseRepository<IMovie> {
     return (await this.model.distinct('_id').exec()).map(String);
   }
 
+  async allTitles(): Promise<string[]> {
+    return this.model.distinct('title').exec();
+  }
+
   /** Takes the next rating ticket, or returns null if the movie doesn't exist. */
   async takeRatingTicket(movieId: string): Promise<number | null> {
     const movie = await this.model

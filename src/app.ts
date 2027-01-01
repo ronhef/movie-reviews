@@ -12,6 +12,8 @@ import { createApiRouter } from './routes';
 export interface AppOptions {
   /** Limit for the login and register routes. Defaults to the AUTH_RATE_LIMIT_* env vars. */
   authRateLimit?: RateLimitOptions;
+  /** Limit for asking questions. Defaults to 10 a minute, because each one keeps the model busy. */
+  questionRateLimit?: RateLimitOptions;
   /** Defaults to a new one. */
   container?: Container;
 }
@@ -36,6 +38,10 @@ export function createApp(options: AppOptions = {}) {
     },
   );
   app.use(['/api/auth/login', '/api/auth/register'], authLimiter);
+  app.use(
+    '/api/questions',
+    createRateLimiter(options.questionRateLimit ?? { windowMs: 60_000, max: 10 }),
+  );
 
   app.use('/api', createApiRouter(options.container ?? createContainer()));
 

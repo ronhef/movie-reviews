@@ -5,6 +5,8 @@ import type { LlmAnswer, LlmClient, LlmRequest } from './LlmClient';
 const TIMEOUT_MS = 120_000;
 /** The longest answer, in tokens, so that a model that repeats itself stops. */
 const MAX_ANSWER_TOKENS = 1000;
+/** Prompt and answer together. The same in every call: Ollama loads the model again to change it. */
+const CONTEXT_TOKENS = 4096;
 
 const responseSchema = z.object({
   message: z.object({ content: z.string() }),
@@ -31,7 +33,7 @@ export class OllamaClient implements LlmClient {
         ],
         format: schema,
         stream: false,
-        options: { temperature, num_predict: MAX_ANSWER_TOKENS },
+        options: { temperature, num_predict: MAX_ANSWER_TOKENS, num_ctx: CONTEXT_TOKENS },
       }),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
